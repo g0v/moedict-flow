@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import FlowLane from './FlowLane.vue'
 import type { Word } from '../deck'
-import { readSetting, saveSetting } from '../flow-settings'
+import { maxSpeedLevel, saveSetting, type FlowSettings } from '../flow-settings'
 import { maxLaneCount } from './flow-shortcuts'
 
 const signals = [
@@ -14,31 +14,31 @@ type Signal = (typeof signals)[number]
 
 const [red, yellow, green] = signals
 const brakingDuration = 1000
-const maxSpeedLevel = 10
-const props = defineProps<{ words?: readonly Word[] }>()
-// Keep the densest layout for users who previously selected five lanes.
-const laneCount = ref(Math.min(maxLaneCount, readSetting('lane-count', 1, 5)))
-const speedLevel = ref(readSetting('speed-level', 2, maxSpeedLevel))
-const signal = ref<Signal>(
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? red : green,
+const props = defineProps<{ words?: readonly Word[]; settings: FlowSettings }>()
+const emit = defineEmits<{ change: [patch: Partial<FlowSettings>] }>()
+const laneCount = computed(() => props.settings.laneCount)
+const speedLevel = computed(() => props.settings.speedLevel)
+const signal = computed(
+  () => signals.find((choice) => choice.color === props.settings.signal) ?? green,
 )
 let stopTimer: number | undefined
 
 function setSignal(next: Signal) {
   window.clearTimeout(stopTimer)
-  signal.value = next
+  emit('change', { signal: next.color })
 }
 
 function changeSpeed(event: Event) {
   if (event.currentTarget instanceof HTMLInputElement) {
-    speedLevel.value = event.currentTarget.valueAsNumber
-    saveSetting('speed-level', speedLevel.value)
+    const speedLevel = event.currentTarget.valueAsNumber
+    saveSetting('speed-level', speedLevel)
+    emit('change', { speedLevel })
   }
 }
 
 function changeLaneCount(count: number) {
-  laneCount.value = count
   saveSetting('lane-count', count)
+  emit('change', { laneCount: count })
 }
 
 function handleSpace(event: KeyboardEvent) {
@@ -67,6 +67,13 @@ function handleSpace(event: KeyboardEvent) {
       break
   }
 }
+
+watch(
+  () => props.settings.signal,
+  (color) => {
+    if (color !== 'yellow') window.clearTimeout(stopTimer)
+  },
+)
 
 onMounted(() => window.addEventListener('keydown', handleSpace))
 onUnmounted(() => {

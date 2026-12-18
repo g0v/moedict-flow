@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
+import ShareButton from './components/ShareButton.vue'
 import { storageUnavailable } from './favorites'
 import './style.css'
 </script>
@@ -12,11 +13,14 @@ import './style.css'
         <img src="/flow.svg" alt="" width="40" height="40" />
         <span>萌典字流<small lang="en">MOEDICT FLOW</small></span>
       </RouterLink>
-      <nav aria-label="主導覽">
-        <RouterLink to="/">字流</RouterLink>
-        <RouterLink to="/favorites">收藏</RouterLink>
-        <RouterLink to="/about">關於</RouterLink>
-      </nav>
+      <div class="header-actions">
+        <nav aria-label="主導覽">
+          <RouterLink to="/">字流</RouterLink>
+          <RouterLink to="/favorites">收藏</RouterLink>
+          <RouterLink to="/about">關於</RouterLink>
+        </nav>
+        <ShareButton />
+      </div>
     </div>
   </header>
   <main id="main" class="wrap content" tabindex="-1">

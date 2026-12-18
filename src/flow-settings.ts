@@ -1,5 +1,13 @@
 type Setting = 'lane-count' | 'speed-level'
 
+export const maxSpeedLevel = 10
+
+export type FlowSettings = {
+  laneCount: number
+  speedLevel: number
+  signal: 'red' | 'yellow' | 'green'
+}
+
 export function readSetting(setting: Setting, fallback: number, max: number) {
   try {
     const value = Number(window.localStorage.getItem(`moedict-flow:${setting}`))

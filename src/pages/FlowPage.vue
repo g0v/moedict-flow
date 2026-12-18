@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import ExploreRoad from '../components/ExploreRoad.vue'
 import FlowBoard from '../components/FlowBoard.vue'
 import { ExplorationRound, shuffle, type ExploreMode } from '../exploration'
 import { restoreMode, restoreRound, saveMode, saveRound } from '../exploration-storage'
 import { loadIndex } from '../moedict'
+import { useViewQuery } from '../view-query'
 
 type View = { kind: 'loading' | 'error' } | { kind: 'ready'; round: ExplorationRound }
 const modes = [
   { value: 'characters', label: '字' },
   { value: 'terms', label: '詞' },
 ] as const
+const fallbackMode = ref<ExploreMode>()
+const { options, updateOptions } = useViewQuery({
+  modes: modes.map(({ value }) => value),
+  fallbackMode,
+})
 const mode = ref<ExploreMode>('characters')
 const view = shallowRef<View>({ kind: 'loading' })
 const explored = ref(0)
@@ -56,9 +62,10 @@ async function activate(next: ExploreMode) {
 }
 
 function selectMode(next: ExploreMode) {
-  if (mode.value === next) return
+  if (options.value.mode === next) return
+  fallbackMode.value = next
   saveMode(next).catch(warnStorage)
-  void activate(next)
+  updateOptions({ mode: next })
 }
 
 function checkpoint() {
@@ -77,8 +84,15 @@ onMounted(async () => {
     warnStorage()
     return mode.value
   })
-  if (selection === 0) void activate(lastMode)
+  fallbackMode.value ??= lastMode
 })
+watch(
+  () => options.value.mode,
+  (next) => {
+    if (next && (selection === 0 || next !== mode.value)) void activate(next)
+  },
+  { immediate: true },
+)
 onUnmounted(() => {
   selection += 1
 })
@@ -100,7 +114,7 @@ onUnmounted(() => {
       </button>
     </div>
   </header>
-  <FlowBoard>
+  <FlowBoard :settings="options" @change="updateOptions">
     <template #road="{ count, speed }">
       <ExploreRoad
         v-if="view.kind === 'ready'"

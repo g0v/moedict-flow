@@ -6,11 +6,12 @@ import AboutPage from '../pages/AboutPage.vue'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', component: FlowPage },
-    { path: '/favorites', component: FavoritesPage },
+    { path: '/', name: 'flow', component: FlowPage },
+    { path: '/favorites', name: 'favorites', component: FavoritesPage },
     { path: '/about', component: AboutPage },
   ],
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (to, from, savedPosition) =>
+    savedPosition ?? (to.path !== from.path ? { top: 0 } : false),
 })
 
 export default router

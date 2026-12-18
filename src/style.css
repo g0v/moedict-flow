@@ -116,6 +116,12 @@ p {
   color: var(--muted);
   letter-spacing: 0.045em;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
 nav {
   display: flex;
   min-inline-size: 0;
@@ -238,8 +244,10 @@ h1 {
 
 @media (max-width: 28rem) {
   .header-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.35rem;
     min-block-size: 4rem;
-    flex-wrap: wrap;
   }
   .brand img {
     inline-size: 1.85rem;
@@ -250,10 +258,14 @@ h1 {
     font-size: 0.93rem;
   }
   .brand small {
-    white-space: nowrap;
+    font-size: 0.625rem;
+    line-height: 1.1;
+  }
+  .header-actions {
+    gap: 0.2rem;
   }
   nav a {
-    padding-inline: 0.4rem;
+    padding-inline: 0.3rem;
     font-size: 0.9rem;
     white-space: nowrap;
   }

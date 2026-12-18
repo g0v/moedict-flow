@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { favoriteWords } from '../favorites'
 import FlowBoard from '../components/FlowBoard.vue'
 import ReviewDeck from '../components/ReviewDeck.vue'
 import WordCard from '../components/WordCard.vue'
+import { useViewQuery } from '../view-query'
 
 const modes = [
   { id: 'list', label: '收藏列表' },
@@ -12,7 +13,13 @@ const modes = [
   { id: 'definition', label: '看義猜詞' },
   { id: 'flow', label: '只播放收藏' },
 ] as const
-const mode = ref<(typeof modes)[number]['id']>('list')
+type FavoritesMode = (typeof modes)[number]['id']
+const { options, updateOptions } = useViewQuery({
+  modes: modes.map(({ id }) => id),
+  fallbackMode: ref<FavoritesMode>('list'),
+  flowMode: 'flow',
+})
+const mode = computed(() => options.value.mode ?? 'list')
 </script>
 
 <template>
@@ -33,7 +40,7 @@ const mode = ref<(typeof modes)[number]['id']>('list')
         type="button"
         class="button"
         :aria-pressed="mode === option.id"
-        @click="mode = option.id"
+        @click="updateOptions({ mode: option.id })"
       >
         {{ option.label }}
       </button>
@@ -44,7 +51,12 @@ const mode = ref<(typeof modes)[number]['id']>('list')
         <WordCard v-for="word in favoriteWords" :key="word.title" :word="word" />
       </div>
     </section>
-    <FlowBoard v-else-if="mode === 'flow'" :words="favoriteWords" />
+    <FlowBoard
+      v-else-if="mode === 'flow'"
+      :words="favoriteWords"
+      :settings="options"
+      @change="updateOptions"
+    />
     <ReviewDeck v-else :key="mode" :words="favoriteWords" :mode="mode" />
   </div>
 </template>
