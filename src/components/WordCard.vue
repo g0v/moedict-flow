@@ -19,7 +19,15 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
   <article
     class="word-card"
     :class="{ compact, live: source, term: titleLength > 1 }"
-    :style="titleLength > 1 ? { '--title-scale': titleScale } : undefined"
+    :style="
+      titleLength > 1
+        ? {
+            '--title-scale': titleScale,
+            '--title-max-size':
+              titleLength > 3 ? 'min(29cqi, 45cqi - 0.75rem)' : 'min(58cqi, 90cqi - 0.75rem)',
+          }
+        : undefined
+    "
     :aria-hidden="mirror || undefined"
   >
     <div class="word-head">
@@ -43,7 +51,7 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
             :rel="source ? 'noopener' : undefined"
             :aria-label="source ? word.title : undefined"
           >
-            <ZhuyinTitle :title="word.title" :reading="word.bopomofo" />
+            <ZhuyinTitle :title="word.title" :reading="word.bopomofo" :vertical="titleLength > 1" />
           </component>
         </h3>
       </div>
@@ -70,9 +78,10 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
   order: -1;
 }
 h3 {
+  --heading-size: calc((2.1rem - (var(--lane-count, 1) - 1) * 0.225rem) * var(--title-scale, 1));
   margin: 0;
   font-family: 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
-  font-size: calc((2.1rem - (var(--lane-count, 1) - 1) * 0.225rem) * var(--title-scale, 1));
+  font-size: var(--heading-size);
   line-height: 1.12;
 }
 h3 a {
@@ -134,6 +143,9 @@ p {
 }
 .word-card.term {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: 0.4rem;
   --card-inset: 0.7rem;
   --star-size: 2.75rem;
 }
@@ -149,7 +161,17 @@ p {
 }
 .term .word-head {
   display: block;
-  min-block-size: var(--star-size);
-  padding-inline-end: calc(var(--star-size) + 0.4rem);
+  container-type: inline-size;
+}
+.term h3 {
+  /* Column widths include the annotation's minimum font size, not just the headword. */
+  font-size: min(var(--heading-size), var(--title-max-size));
+}
+.term h3 > * {
+  display: block;
+}
+.term p {
+  align-self: start;
+  margin-block-start: calc(var(--star-size) + 0.25rem);
 }
 </style>

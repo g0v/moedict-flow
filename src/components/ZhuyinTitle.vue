@@ -2,12 +2,18 @@
 import { computed } from 'vue'
 import { alignZhuyin } from '../zhuyin'
 
-const props = defineProps<{ title: string; reading: string }>()
+const props = defineProps<{ title: string; reading: string; vertical?: boolean }>()
 const segments = computed(() => alignZhuyin(props.title, props.reading))
+const rows = computed(() =>
+  segments.value.length > 3 ? Math.ceil(segments.value.length / 2) : segments.value.length,
+)
 </script>
 
 <template>
-  <span class="annotated"
+  <span
+    class="annotated"
+    :class="{ vertical }"
+    :style="vertical ? { '--title-rows': rows } : undefined"
     ><span
       v-for="(segment, index) in segments"
       :key="index"
@@ -54,6 +60,18 @@ const segments = computed(() => alignZhuyin(props.title, props.reading))
 .segment {
   display: inline-flex;
   align-items: center;
+}
+.vertical {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--title-rows), auto);
+  justify-content: start;
+  justify-items: end;
+  direction: rtl;
+  row-gap: 0.08em;
+}
+.vertical .segment {
+  direction: ltr;
 }
 .pronounced {
   padding-inline-end: 0.07em;

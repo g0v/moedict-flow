@@ -280,10 +280,13 @@ test('注音在各字右方直排，輕聲點在上方而三聲在右側', async
   )
 })
 
-test('長詞縮小字級且星號不越界，單字星號仍使用原版面', async ({ context, page }) => {
+test('詞卡左欄由右向左直書、右欄顯示釋義，單字維持原版面', async ({ context, page }) => {
   const short = '下床'
+  const four = '章決句斷'
   const long = '肘頭霍散腦'
-  await mockDictionary(context, ['萌', short, '章決句斷', long])
+  await mockDictionary(context, ['萌', short, four, long], {
+    章決句斷: 'ㄓㄤ ㄐㄩㄝˊ ㄐㄩˋ ㄉㄨㄢˋ',
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const star = (title: string) => page.getByRole('button', { name: `收藏「${title}」` })
@@ -294,13 +297,38 @@ test('長詞縮小字級且星號不越界，單字星號仍使用原版面', as
     star(title).evaluate((button) => {
       const card = button.closest('article')
       const heading = card?.querySelector('h3')
-      if (!card || !heading) throw new Error('找不到詞卡')
+      const definition = card?.querySelector('p')
+      if (!card || !heading || !definition) throw new Error('找不到詞卡')
       const outer = card.getBoundingClientRect()
       const icon = button.getBoundingClientRect()
+      const title = heading.getBoundingClientRect()
+      const meaning = definition.getBoundingClientRect()
+      const segments = Array.from(heading.querySelectorAll('.segment'))
+      const [first, second, third, fourth] = segments.map((segment) =>
+        segment.querySelector('.letter')?.getBoundingClientRect(),
+      )
       return {
         top: icon.top - outer.top,
         right: outer.right - icon.right,
-        titleGap: icon.left - heading.getBoundingClientRect().right,
+        titleGap: icon.left - title.right,
+        definitionGap: meaning.left - title.right,
+        titleFraction: title.width / (title.width + meaning.width),
+        fitsTitle: segments.every((segment) => {
+          const { left, right } = segment.getBoundingClientRect()
+          return left >= title.left - 1 && right <= title.right + 1
+        }),
+        readsVertically: Boolean(
+          first &&
+          second &&
+          third &&
+          fourth &&
+          Math.abs(second.left - first.left) < 1 &&
+          second.top >= first.bottom &&
+          third.right <= first.left &&
+          third.top < second.top &&
+          Math.abs(fourth.left - third.left) < 1 &&
+          fourth.top >= third.bottom,
+        ),
         scale: parseFloat(getComputedStyle(heading).fontSize),
         overflow: card.scrollWidth - card.clientWidth,
       }
@@ -310,6 +338,13 @@ test('長詞縮小字級且星號不越界，單字星號仍使用原版面', as
     await expect(star(long)).toHaveCSS('position', 'absolute')
     const shortCard = await geometry(short)
     const longCard = await geometry(long)
+    await expect(page.getByRole('heading', { name: four }).getByTitle('ㄓㄤ')).toBeVisible()
+    const fourCard = await geometry(four)
+    expect(fourCard.readsVertically).toBe(true)
+    expect(fourCard.fitsTitle).toBe(true)
+    expect(fourCard.titleFraction).toBeCloseTo(0.4, 2)
+    expect(fourCard.definitionGap).toBeGreaterThan(0)
+    expect(fourCard.overflow).toBe(0)
     expect(longCard.scale).toBeLessThan(shortCard.scale)
     expect(longCard.top).toBeGreaterThan(0)
     expect(longCard.right).toBeGreaterThan(0)
