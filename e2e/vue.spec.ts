@@ -236,6 +236,44 @@ test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ br
   }
 })
 
+test('長詞縮小字級且星號不越界，單字星號仍使用原版面', async ({ context, page }) => {
+  const short = '下床'
+  const long = '肘頭霍散腦'
+  await mockDictionary(context, ['萌', short, '章決句斷', long])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const star = (title: string) => page.getByRole('button', { name: `收藏「${title}」` })
+  await expect(star('萌')).toHaveCSS('position', 'static')
+  await page.getByRole('button', { name: '詞', exact: true }).click()
+
+  const geometry = (title: string) =>
+    star(title).evaluate((button) => {
+      const card = button.closest('article')
+      const heading = card?.querySelector('h3')
+      if (!card || !heading) throw new Error('找不到詞卡')
+      const outer = card.getBoundingClientRect()
+      const icon = button.getBoundingClientRect()
+      return {
+        top: icon.top - outer.top,
+        right: outer.right - icon.right,
+        titleGap: icon.left - heading.getBoundingClientRect().right,
+        scale: parseFloat(getComputedStyle(heading).fontSize),
+        overflow: card.scrollWidth - card.clientWidth,
+      }
+    })
+  for (const count of [1, 3]) {
+    await page.getByRole('button', { name: `${count} 軌` }).click()
+    await expect(star(long)).toHaveCSS('position', 'absolute')
+    const shortCard = await geometry(short)
+    const longCard = await geometry(long)
+    expect(longCard.scale).toBeLessThan(shortCard.scale)
+    expect(longCard.top).toBeGreaterThan(0)
+    expect(longCard.right).toBeGreaterThan(0)
+    expect(longCard.titleGap).toBeGreaterThan(0)
+    expect(longCard.overflow).toBe(0)
+  }
+})
+
 test('只預載鄰近字卡，並可收藏舊版沒有的詞', async ({ page }) => {
   const requested: string[] = []
   page.on('request', (request) => {

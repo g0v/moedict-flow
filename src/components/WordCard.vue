@@ -1,18 +1,26 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Word } from '../deck'
 import { favoriteTitles, toggleFavorite } from '../favorites'
 
-defineProps<{
+const props = defineProps<{
   word: Word
   compact?: boolean
   mirror?: boolean
   source?: string
   pending?: boolean
 }>()
+const titleLength = computed(() => Array.from(props.word.title).length)
+const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.value - 2) * 0.05))
 </script>
 
 <template>
-  <article class="word-card" :class="{ compact, live: source }" :aria-hidden="mirror || undefined">
+  <article
+    class="word-card"
+    :class="{ compact, live: source, term: titleLength > 1 }"
+    :style="titleLength > 1 ? { '--title-scale': titleScale } : undefined"
+    :aria-hidden="mirror || undefined"
+  >
     <div class="word-head">
       <button
         type="button"
@@ -57,7 +65,7 @@ defineProps<{
 h3 {
   margin: 0;
   font-family: 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
-  font-size: calc(2.1rem - (var(--lane-count, 1) - 1) * 0.225rem);
+  font-size: calc((2.1rem - (var(--lane-count, 1) - 1) * 0.225rem) * var(--title-scale, 1));
   line-height: 1.12;
 }
 h3 a {
@@ -135,6 +143,39 @@ p {
 }
 .live .reading {
   max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.word-card.term {
+  position: relative;
+  --card-inset: 0.7rem;
+  --star-size: 2.75rem;
+}
+.word-card.term.compact {
+  --card-inset: 0.35rem;
+  --star-size: 2rem;
+}
+.term .star {
+  position: absolute;
+  inset-block-start: var(--card-inset);
+  inset-inline-end: var(--card-inset);
+  margin: 0;
+}
+.term .word-head {
+  display: block;
+  min-block-size: var(--star-size);
+  padding-inline-end: calc(var(--star-size) + 0.4rem);
+}
+.term .word-head > div {
+  display: block;
+}
+.term h3 {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.term .reading {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
