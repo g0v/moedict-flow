@@ -367,6 +367,7 @@ test('詞卡左欄由右向左直書、右欄顯示釋義，單字維持原版�
       const [first, second, third, fourth] = segments.map((segment) =>
         segment.querySelector('.letter')?.getBoundingClientRect(),
       )
+      const scale = parseFloat(getComputedStyle(heading).fontSize)
       return {
         top: icon.top - outer.top,
         right: outer.right - icon.right,
@@ -389,11 +390,16 @@ test('詞卡左欄由右向左直書、右欄顯示釋義，單字維持原版�
           Math.abs(fourth.left - third.left) < 1 &&
           fourth.top >= third.bottom,
         ),
-        scale: parseFloat(getComputedStyle(heading).fontSize),
+        columnIndent: first && third ? (third.top - first.top) / scale : null,
+        scale,
         overflow: card.scrollWidth - card.clientWidth,
       }
     })
-  for (const count of [1, 3]) {
+  for (const [count, width, height] of [
+    [1, 1440, 900],
+    [3, 320, 740],
+  ] as const) {
+    await page.setViewportSize({ width, height })
     await page.getByRole('button', { name: `${count} 軌` }).click()
     await expect(star(long)).toHaveCSS('position', 'absolute')
     const shortCard = await geometry(short)
@@ -401,6 +407,7 @@ test('詞卡左欄由右向左直書、右欄顯示釋義，單字維持原版�
     await expect(page.getByRole('heading', { name: four }).getByTitle('ㄓㄤ')).toBeVisible()
     const fourCard = await geometry(four)
     expect(fourCard.readsVertically).toBe(true)
+    expect(fourCard.columnIndent).toBeCloseTo(0.5, 2)
     expect(fourCard.fitsTitle).toBe(true)
     expect(shortCard.titleFraction).toBeCloseTo(0.4, 2)
     expect(fourCard.titleFraction).toBeCloseTo(0.6, 2)

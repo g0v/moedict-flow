@@ -2,23 +2,34 @@
 import { computed } from 'vue'
 import { alignZhuyin } from '../zhuyin'
 
-const props = defineProps<{ title: string; reading: string; vertical?: boolean }>()
+const props = defineProps<{
+  title: string
+  reading: string
+  vertical?: boolean
+  stagger?: boolean
+}>()
 const segments = computed(() => alignZhuyin(props.title, props.reading))
 const rows = computed(() =>
   segments.value.length > 3 ? Math.ceil(segments.value.length / 2) : segments.value.length,
+)
+const lastColumn = computed(() =>
+  props.vertical && props.stagger && rows.value
+    ? Math.floor((segments.value.length - 1) / rows.value)
+    : 0,
 )
 </script>
 
 <template>
   <span
     class="annotated"
-    :class="{ vertical }"
-    :style="vertical ? { '--title-rows': rows } : undefined"
+    :class="{ vertical, staggered: lastColumn > 0 }"
+    :style="vertical ? { '--title-rows': rows, '--last-column': lastColumn } : undefined"
     ><span
       v-for="(segment, index) in segments"
       :key="index"
       class="segment"
       :class="{ pronounced: segment.symbols }"
+      :style="lastColumn ? { '--column': Math.floor(index / rows) } : undefined"
       ><span class="letter">{{ segment.letter }}</span
       ><span
         v-if="segment.symbols"
@@ -72,6 +83,15 @@ const rows = computed(() =>
 }
 .vertical .segment {
   direction: ltr;
+}
+.staggered {
+  --column-step: 0.5em;
+  /* Keep the shared grid rows and reserve room for the lowered columns. */
+  padding-block-end: calc(var(--last-column) * var(--column-step));
+}
+.staggered .segment {
+  position: relative;
+  inset-block-start: calc(var(--column) * var(--column-step));
 }
 .pronounced {
   padding-inline-end: 0.07em;

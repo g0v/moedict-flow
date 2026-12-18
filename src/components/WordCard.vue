@@ -53,7 +53,12 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
             :rel="source ? 'noopener' : undefined"
             :aria-label="source ? word.title : undefined"
           >
-            <ZhuyinTitle :title="word.title" :reading="word.bopomofo" :vertical="titleLength > 1" />
+            <ZhuyinTitle
+              :title="word.title"
+              :reading="word.bopomofo"
+              :vertical="titleLength > 1"
+              :stagger="Boolean(source)"
+            />
           </component>
         </h3>
       </div>
