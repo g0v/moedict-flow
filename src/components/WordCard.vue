@@ -65,7 +65,7 @@ onUnmounted(() => unregister?.())
       >
         <span aria-hidden="true">{{ favoriteTitles.has(word.title) ? '★' : '☆' }}</span>
       </button>
-      <div>
+      <div class="word-title">
         <h3 :aria-label="word.title">
           <component
             :is="source ? 'a' : 'span'"
@@ -103,7 +103,7 @@ onUnmounted(() => unregister?.())
   justify-content: space-between;
   gap: 0.4rem;
 }
-.word-head > div {
+.word-title {
   order: -1;
 }
 h3 {
@@ -187,6 +187,9 @@ p {
 }
 .term .word-head {
   display: block;
+}
+.term .word-title {
+  /* Keep the star outside the query container so it stays anchored to the card. */
   container-type: inline-size;
 }
 .term h3 {
