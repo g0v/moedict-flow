@@ -2,16 +2,12 @@
 import type { Word } from '../deck'
 import { favoriteTitles, toggleFavorite } from '../favorites'
 
-defineProps<{ word: Word; mirror?: boolean }>()
+defineProps<{ word: Word; compact?: boolean; mirror?: boolean }>()
 </script>
 
 <template>
-  <article class="word-card" :aria-hidden="mirror || undefined">
+  <article class="word-card" :class="{ compact }" :aria-hidden="mirror || undefined">
     <div class="word-head">
-      <div>
-        <h3>{{ word.title }}</h3>
-        <span class="reading">{{ word.bopomofo }}</span>
-      </div>
       <button
         type="button"
         class="star"
@@ -22,6 +18,10 @@ defineProps<{ word: Word; mirror?: boolean }>()
       >
         <span aria-hidden="true">{{ favoriteTitles.has(word.title) ? '★' : '☆' }}</span>
       </button>
+      <div>
+        <h3>{{ word.title }}</h3>
+        <span class="reading">{{ word.bopomofo }}</span>
+      </div>
     </div>
     <p>{{ word.definition }}</p>
   </article>
@@ -29,6 +29,7 @@ defineProps<{ word: Word; mirror?: boolean }>()
 
 <style scoped>
 .word-card {
+  display: flow-root;
   min-inline-size: 0;
   padding: 0.7rem;
   border: 1px solid var(--line);
@@ -40,15 +41,18 @@ defineProps<{ word: Word; mirror?: boolean }>()
   justify-content: space-between;
   gap: 0.4rem;
 }
+.word-head > div {
+  order: -1;
+}
 h3 {
   margin: 0;
   font-family: 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
-  font-size: 2.1rem;
+  font-size: calc(2.1rem - (var(--lane-count, 1) - 1) * 0.225rem);
   line-height: 1.12;
 }
 .reading {
   color: var(--accent);
-  font-size: 0.9rem;
+  font-size: calc(0.9rem - (var(--lane-count, 1) - 1) * 0.035rem);
   font-weight: 650;
 }
 .star {
@@ -76,6 +80,29 @@ h3 {
 }
 p {
   margin-block-start: 0.5rem;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem - (var(--lane-count, 1) - 1) * 0.035rem);
+}
+.word-card.compact {
+  padding: 0.25rem 0.35rem;
+}
+.compact .word-head {
+  display: block;
+}
+.compact .word-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3rem;
+}
+.compact .star {
+  float: right;
+  inline-size: 2rem;
+  block-size: 2rem;
+  margin-inline-start: 0.25rem;
+  font-size: 1.05rem;
+}
+.compact p {
+  margin-block-start: 0.1rem;
+  line-height: 1.35;
 }
 </style>

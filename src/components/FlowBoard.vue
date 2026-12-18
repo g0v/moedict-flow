@@ -14,6 +14,7 @@ const [red, yellow, green] = signals
 const brakingDuration = 1000
 const props = defineProps<{ words: readonly Word[] }>()
 const laneCount = ref(1)
+const speedLevel = ref(2)
 const signal = ref<Signal>(
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ? red : green,
 )
@@ -24,11 +25,9 @@ function setSignal(next: Signal) {
   signal.value = next
 }
 
-function chooseSignal(next: Signal, event: MouseEvent) {
-  setSignal(next)
-  // Leave the shortcut available after a pointer click, without dropping keyboard focus.
-  if (event.detail > 0 && event.currentTarget instanceof HTMLButtonElement) {
-    event.currentTarget.blur()
+function changeSpeed(event: Event) {
+  if (event.currentTarget instanceof HTMLInputElement) {
+    speedLevel.value = event.currentTarget.valueAsNumber
   }
 }
 
@@ -43,13 +42,6 @@ function handleSpace(event: KeyboardEvent) {
     event.isComposing
   )
     return
-  if (
-    event.target instanceof HTMLElement &&
-    (event.target.isContentEditable ||
-      event.target.closest('button, a[href], input, select, textarea, summary, [role="button"]'))
-  )
-    return
-
   event.preventDefault()
   if (event.repeat) return
   switch (signal.value.color) {
@@ -93,7 +85,7 @@ const lanes = computed(() =>
             type="button"
             class="button signal"
             :aria-pressed="signal.color === choice.color"
-            @click="chooseSignal(choice, $event)"
+            @click="setSignal(choice)"
           >
             <span class="lamp" :class="choice.color" aria-hidden="true"></span>
             {{ choice.label }}<span class="signal-extra">・{{ choice.action }}</span>
@@ -101,6 +93,20 @@ const lanes = computed(() =>
         </div>
         <span class="visually-hidden" role="status">{{ signal.label }}，{{ signal.action }}</span>
       </fieldset>
+      <div class="pace">
+        <label for="flow-speed">速度</label>
+        <input
+          id="flow-speed"
+          type="range"
+          min="1"
+          max="5"
+          step="1"
+          :value="speedLevel"
+          :aria-valuetext="`第 ${speedLevel} 級`"
+          @input="changeSpeed"
+        />
+        <span aria-hidden="true">第 {{ speedLevel }} 級</span>
+      </div>
       <fieldset>
         <legend>軌道數</legend>
         <div class="actions lanes">
@@ -118,12 +124,13 @@ const lanes = computed(() =>
         </div>
       </fieldset>
     </div>
-    <div class="road">
+    <div class="road" :style="{ '--lane-count': laneCount }">
       <FlowLane
         v-for="(wordsOnLane, index) in lanes"
         :key="`${laneCount}-${index}`"
         :number="index + 1"
-        :speed="signal.speed"
+        :compact="laneCount >= 3"
+        :speed="(signal.speed * speedLevel) / 2"
         :words="wordsOnLane"
       />
     </div>
@@ -141,9 +148,9 @@ const lanes = computed(() =>
   display: flex;
   justify-content: space-between;
   align-items: end;
-  gap: 1rem;
+  gap: 0.45rem 1rem;
   flex-wrap: wrap;
-  padding: 1rem clamp(0.65rem, 3vw, 1.35rem);
+  padding: 0.55rem clamp(0.45rem, 2vw, 1rem);
 }
 fieldset {
   padding: 0;
@@ -152,7 +159,7 @@ fieldset {
   border: 0;
 }
 legend {
-  margin-block-end: 0.45rem;
+  margin-block-end: 0.2rem;
   padding: 0;
   color: var(--muted);
   font-size: 0.86rem;
@@ -180,6 +187,25 @@ legend {
   min-inline-size: 2.75rem;
   padding-inline: 0.6rem;
 }
+.pace {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-weight: 700;
+  min-block-size: 2.75rem;
+}
+.pace input {
+  inline-size: clamp(6rem, 12vw, 9rem);
+  min-block-size: 2.75rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.pace span {
+  min-inline-size: 3rem;
+  font-variant-numeric: tabular-nums;
+}
 .road {
   background: var(--road);
   border-block: 1px solid var(--line);
@@ -190,14 +216,38 @@ legend {
   font-size: 0.85rem;
 }
 @media (max-width: 25rem) {
-  .lanes {
+  .toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.55rem;
+  }
+  .toolbar fieldset:last-child {
+    grid-column: 1 / -1;
+  }
+  .toolbar .actions {
     gap: 0.25rem;
   }
   .signal {
-    padding-inline: 0.55rem;
+    padding-inline: 0.35rem;
+    font-size: 0.875rem;
   }
   .signal-extra {
     display: none;
+  }
+  .pace {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.25rem;
+  }
+  .pace input {
+    grid-area: 2 / 1 / auto / -1;
+    inline-size: 100%;
+    margin: 0;
+  }
+  .pace span {
+    min-inline-size: 0;
+    white-space: nowrap;
+    text-align: end;
   }
 }
 </style>

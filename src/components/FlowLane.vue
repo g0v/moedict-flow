@@ -3,7 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import WordCard from './WordCard.vue'
 import type { Word } from '../deck'
 
-const props = defineProps<{ number: number; speed: number; words: readonly Word[] }>()
+const props = defineProps<{
+  number: number
+  compact: boolean
+  speed: number
+  words: readonly Word[]
+}>()
 const viewport = ref<HTMLElement>()
 const groups = ref<HTMLElement[]>([])
 const visible = ref(false)
@@ -40,6 +45,13 @@ watch(moving, (active) => {
   }
 })
 
+watch(
+  () => props.speed,
+  (speed) => {
+    if (speed > 0) keyboardFocus.value = false
+  },
+)
+
 onMounted(() => {
   if (!viewport.value) return
   observer = new IntersectionObserver(([entry]) => {
@@ -60,9 +72,9 @@ function trackFocus(event: FocusEvent) {
 </script>
 
 <template>
-  <section class="lane" :aria-label="`第 ${number} 軌`">
+  <section class="lane" :class="{ compact }" :aria-label="`第 ${number} 軌`">
     <div class="lane-label" aria-hidden="true">
-      <span>{{ String(number).padStart(2, '0') }}</span> ←
+      <span>{{ String(number).padStart(2, '0') }}</span><span class="direction">←</span>
     </div>
     <div ref="viewport" class="viewport" @focusin="trackFocus" @focusout="keyboardFocus = false">
       <div class="track">
@@ -77,6 +89,7 @@ function trackFocus(event: FocusEvent) {
             v-for="(word, index) in wordsOnLoop"
             :key="`${word.title}-${index}`"
             :word="word"
+            :compact="compact"
             :mirror="copy === 2 || index >= words.length"
           />
         </div>
@@ -102,7 +115,7 @@ function trackFocus(event: FocusEvent) {
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
-.lane-label span {
+.lane-label span:first-child {
   background: var(--surface);
   border-radius: 0.3rem;
   padding: 0.16rem 0.37rem;
@@ -125,7 +138,29 @@ function trackFocus(event: FocusEvent) {
   padding-inline-start: 0.65rem;
 }
 .group :deep(.word-card) {
-  inline-size: 11.25rem;
+  inline-size: calc(11.25rem - (var(--lane-count) - 1) * 0.4rem);
   flex: none;
+}
+.lane.compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  padding-block: 0;
+}
+.compact .lane-label {
+  padding-inline: 0.25rem 0;
+}
+.compact .direction {
+  display: none;
+}
+.compact .group {
+  gap: 0.4rem;
+  padding: 0.2rem 0.4rem 0.2rem 0;
+}
+.compact .track {
+  padding-inline-start: 0.3rem;
+}
+.compact .viewport {
+  scrollbar-width: none;
 }
 </style>

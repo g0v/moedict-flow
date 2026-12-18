@@ -6,7 +6,7 @@ import { deck } from '../deck'
 <template>
   <header class="hero">
     <h1>讓漢字流動起來。</h1>
-    <p>看著字卡穿過軌道。遇見想記住的字，就點亮卡片上的星星。</p>
+    <p>點亮星星，就能收藏字卡。</p>
   </header>
   <FlowBoard :words="deck" />
 </template>

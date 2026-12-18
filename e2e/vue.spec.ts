@@ -1,15 +1,32 @@
-import { devices, expect, test } from '@playwright/test'
+import { devices, expect, test, type Locator } from '@playwright/test'
+
+function travelSpeed(lane: Locator, duration: number) {
+  return lane.evaluate(async (element, ms) => {
+    const start = element.scrollLeft
+    const startTime = performance.now()
+    let timestamp = startTime
+    while (timestamp - startTime < ms) {
+      timestamp = await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+    }
+    return (element.scrollLeft - start) / (timestamp - startTime)
+  }, duration)
+}
 
 test('首頁預設一軌，可切到五軌再切回', async ({ page }) => {
   await page.goto('/')
   const lanes = page.getByRole('region', { name: /^第 \d 軌$/ })
   await expect(lanes).toHaveCount(1)
+  const card = lanes.first().getByRole('heading', { name: '萌' })
+  const fontSize = () => card.evaluate((heading) => parseFloat(getComputedStyle(heading).fontSize))
+  const singleLaneFont = await fontSize()
 
   await page.getByRole('button', { name: '5 軌' }).click()
   await expect(lanes).toHaveCount(5)
   await expect(
     page.getByRole('region', { name: '第 5 軌' }).getByRole('heading', { name: '風' }),
   ).toBeVisible()
+  await expect(lanes.last()).toBeInViewport({ ratio: 1 })
+  expect(await fontSize()).toBeLessThan(singleLaneFont)
 
   await page.getByRole('button', { name: '1 軌' }).click()
   await expect(lanes).toHaveCount(1)
@@ -42,23 +59,12 @@ test('手動黃燈持續半速，並取消等待中的自動紅燈', async ({ pa
   const yellow = page.getByRole('button', { name: /黃燈/ })
   await expect.poll(() => lane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(2)
 
-  const travel = (duration: number) =>
-    lane.evaluate(async (element, ms) => {
-      const start = element.scrollLeft
-      const startTime = performance.now()
-      let timestamp = startTime
-      while (timestamp - startTime < ms) {
-        timestamp = await new Promise<number>((resolve) => requestAnimationFrame(resolve))
-      }
-      return (element.scrollLeft - start) / (timestamp - startTime)
-    }, duration)
-
-  const fullSpeed = await travel(500)
+  const fullSpeed = await travelSpeed(lane, 500)
   await page.keyboard.press('Space')
   await expect(yellow).toHaveAttribute('aria-pressed', 'true')
   await yellow.click()
 
-  const halfSpeed = await travel(1400)
+  const halfSpeed = await travelSpeed(lane, 1400)
   await expect(yellow).toHaveAttribute('aria-pressed', 'true')
   expect(halfSpeed / fullSpeed).toBeGreaterThan(0.35)
   expect(halfSpeed / fullSpeed).toBeLessThan(0.65)
@@ -79,15 +85,39 @@ test('空白鍵先減速再自動停下，下一次直接續播', async ({ page 
   await expect(green).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('星星有焦點時，空白鍵仍然切換收藏', async ({ page }) => {
+test('點擊星星後，空白鍵只切燈，Enter 仍能切換收藏', async ({ page }) => {
   await page.goto('/')
   const red = page.getByRole('button', { name: /紅燈/ })
   await red.click()
   const star = page.getByRole('button', { name: '收藏「萌」' })
-  await star.press('Space')
-
+  await star.click()
   await expect(star).toHaveAttribute('aria-pressed', 'true')
-  await expect(red).toHaveAttribute('aria-pressed', 'true')
+  await expect(star).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: /綠燈/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await star.press('Enter')
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('速度滑桿預設第 2 級，能以方向鍵逐級調整實際速度', async ({ page }) => {
+  await page.goto('/')
+  const slider = page.getByRole('slider', { name: '速度' })
+  const lane = page.getByRole('region', { name: '第 1 軌' }).locator('.viewport')
+  await expect(slider).toHaveValue('2')
+  await expect.poll(() => lane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(2)
+  const normal = await travelSpeed(lane, 550)
+  await slider.press('Home')
+  await expect(slider).toHaveValue('1')
+  const slow = await travelSpeed(lane, 550)
+  for (const level of [2, 3, 4, 5]) {
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveValue(String(level))
+  }
+  const fast = await travelSpeed(lane, 550)
+  expect(slow).toBeGreaterThan(0)
+  expect(slow).toBeLessThan(normal * 0.75)
+  expect(fast).toBeGreaterThan(normal * 2)
 })
 
 test('收藏跨重新整理，能雙向翻卡、只播收藏，也能取消收藏', async ({ page }) => {
@@ -152,7 +182,7 @@ test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ br
     await expect(yellow).toHaveAttribute('aria-pressed', 'true')
     await red.tap()
     await page.getByRole('button', { name: '5 軌' }).tap()
-    await expect(page.getByRole('region', { name: '第 5 軌' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '第 5 軌' })).toBeInViewport({ ratio: 1 })
     expect(await width()).toBe(320)
     await page.getByRole('button', { name: '收藏「萌」' }).tap()
     await page.getByRole('link', { name: '收藏', exact: true }).tap()
