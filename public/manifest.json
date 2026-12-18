@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "萌典字流",
+  "short_name": "萌典字流",
+  "description": "用字卡車流探索萌典國語字詞，並收藏想複習的字卡。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7ef",
+  "theme_color": "#f6f7ef",
+  "icons": [
+    {
+      "src": "icons/moedict-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/moedict-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

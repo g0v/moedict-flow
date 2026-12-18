@@ -18,6 +18,10 @@ bun run test:e2e --project=chromium
 
 第一次跑瀏覽器測試前，執行 `bunx playwright install chromium`。若部署到靜態主機，請將 `/favorites` 和 `/about` 等 SPA 網址回退到 `index.html`。
 
+正式部署時，在建置環境設定 `VITE_SITE_URL` 為公開首頁的完整 HTTPS 網址，建置才會寫入 canonical 與 `og:url`。還沒有正式網址時不填，避免分享連到錯的站。
+
+favicon 和 iOS／Android 圖示沿用萌典公開資產；安裝設定見 `public/manifest.json`。主畫面捷徑不代表整站可以離線使用，新詞目的詳情仍需連線。
+
 ## 辭典資料
 
 國語詞目索引：[a/index.json](https://www.moedict.tw/a/index.json)（字串陣列）。單筆詞條使用 `/api/a/{詞目}.json`（例如 [萌.json](https://www.moedict.tw/api/a/%E8%90%8C.json)），音讀與義項位於 `heteronyms[].bopomofo`、`heteronyms[].definitions[].def`；釋義欄位可能含有連結等 HTML 標記。
