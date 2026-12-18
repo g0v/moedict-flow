@@ -337,7 +337,7 @@ test('收藏跨重新整理，能雙向翻卡、只播收藏，也能取消收�
   await expect(page.getByRole('heading', { name: '還沒有收藏' })).toBeVisible()
 })
 
-test('收藏列表、翻卡和收藏車流的長釋義都只顯示三行', async ({ page }) => {
+test('收藏翻卡顯示完整釋義，列表和車流仍只顯示三行', async ({ page }) => {
   const definition = '做得過頭，和做得不夠一樣，都不恰當。'.repeat(18)
   await page.addInitScript(
     (word) => {
@@ -349,23 +349,33 @@ test('收藏列表、翻卡和收藏車流的長釋義都只顯示三行', async
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/favorites')
 
-  async function expectExcerpt(clue: Locator) {
+  async function clueHeights(clue: Locator) {
     await expect(clue).toBeVisible()
-    const { visibleHeight, fullHeight, lineHeight } = await clue.evaluate((element) => ({
+    return clue.evaluate((element) => ({
       visibleHeight: element.clientHeight,
       fullHeight: element.scrollHeight,
       lineHeight: parseFloat(getComputedStyle(element).lineHeight),
     }))
+  }
+
+  async function expectExcerpt(clue: Locator) {
+    const { visibleHeight, fullHeight, lineHeight } = await clueHeights(clue)
     expect(fullHeight).toBeGreaterThan(visibleHeight)
     expect(Math.abs(visibleHeight - 3 * lineHeight)).toBeLessThan(1)
+  }
+
+  async function expectFullDefinition(clue: Locator) {
+    const { visibleHeight, fullHeight, lineHeight } = await clueHeights(clue)
+    expect(visibleHeight).toBeGreaterThan(3 * lineHeight)
+    expect(visibleHeight).toBe(fullHeight)
   }
 
   await expectExcerpt(page.getByRole('article').getByText(definition, { exact: true }))
   await page.getByRole('button', { name: '看詞猜義' }).click()
   await page.getByRole('button', { name: '顯示答案' }).click()
-  await expectExcerpt(page.getByText(definition, { exact: true }))
+  await expectFullDefinition(page.getByText(definition, { exact: true }))
   await page.getByRole('button', { name: '看義猜詞' }).click()
-  await expectExcerpt(page.getByText(definition, { exact: true }))
+  await expectFullDefinition(page.getByText(definition, { exact: true }))
   await page.getByRole('button', { name: '只播放收藏' }).click()
   const lane = page.getByRole('region', { name: '第 1 軌' })
   const clue = lane.getByRole('article').getByText(definition, { exact: true })

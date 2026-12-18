@@ -28,10 +28,10 @@ function restart() {
         <p v-if="mode === 'word'" class="word">
           <ZhuyinTitle :title="current.title" :reading="current.bopomofo" />
         </p>
-        <p v-else class="clue definition-excerpt">{{ current.definition }}</p>
+        <p v-else class="clue">{{ current.definition }}</p>
         <div v-if="revealed" class="answer stack">
           <p class="muted">答案</p>
-          <p v-if="mode === 'word'" class="clue definition-excerpt">{{ current.definition }}</p>
+          <p v-if="mode === 'word'" class="clue">{{ current.definition }}</p>
           <p v-else class="word">
             <ZhuyinTitle :title="current.title" :reading="current.bopomofo" />
           </p>
