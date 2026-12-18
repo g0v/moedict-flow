@@ -1,12 +1,150 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import ExploreRoad from '../components/ExploreRoad.vue'
 import FlowBoard from '../components/FlowBoard.vue'
-import { deck } from '../deck'
+import { ExplorationRound, shuffle, type ExploreMode } from '../exploration'
+import { restoreMode, restoreRound, saveMode, saveRound } from '../exploration-storage'
+import { loadIndex } from '../moedict'
+
+type View = { kind: 'loading' | 'error' } | { kind: 'ready'; round: ExplorationRound }
+const modes = [
+  { value: 'characters', label: '字' },
+  { value: 'terms', label: '詞' },
+] as const
+const mode = ref<ExploreMode>('characters')
+const view = shallowRef<View>({ kind: 'loading' })
+const explored = ref(0)
+const storageError = ref(false)
+const sessions = new Map<ExploreMode, ExplorationRound>()
+let selection = 0
+
+function warnStorage() {
+  storageError.value = true
+}
+
+function show(round: ExplorationRound, newOrder: boolean) {
+  sessions.set(mode.value, round)
+  if (newOrder) saveRound(mode.value, round, true).catch(warnStorage)
+  explored.value = round.explored
+  view.value = { kind: 'ready', round }
+}
+
+async function activate(next: ExploreMode) {
+  const request = ++selection
+  mode.value = next
+  view.value = { kind: 'loading' }
+  try {
+    const round =
+      sessions.get(next) ??
+      (await restoreRound(next).catch(() => {
+        warnStorage()
+        return undefined
+      }))
+    if (request !== selection) return
+    if (round && !round.complete) {
+      show(round, false)
+      return
+    }
+    const titles = round?.order ?? (await loadIndex())[next]
+    if (request !== selection) return
+    if (!titles.length) throw new Error('萌典索引沒有這類詞目')
+    show(new ExplorationRound(shuffle(titles), round ? round.number + 1 : 1), true)
+  } catch (error) {
+    if (!(error instanceof Error)) throw error
+    if (request === selection) view.value = { kind: 'error' }
+  }
+}
+
+function selectMode(next: ExploreMode) {
+  if (mode.value === next) return
+  saveMode(next).catch(warnStorage)
+  void activate(next)
+}
+
+function checkpoint() {
+  if (view.value.kind !== 'ready') return
+  const round = view.value.round
+  explored.value = round.explored
+  if (round.complete) {
+    show(new ExplorationRound(shuffle(round.order), round.number + 1), true)
+  } else {
+    saveRound(mode.value, round, false).catch(warnStorage)
+  }
+}
+
+onMounted(async () => {
+  const lastMode = await restoreMode().catch(() => {
+    warnStorage()
+    return mode.value
+  })
+  if (selection === 0) void activate(lastMode)
+})
+onUnmounted(() => {
+  selection += 1
+})
 </script>
 
 <template>
-  <header class="hero">
-    <h1>讓漢字流動起來。</h1>
-    <p>點亮星星，就能收藏字卡。</p>
+  <header class="hero flow-header">
+    <h1>字卡車流</h1>
+    <div class="actions" role="group" aria-label="探索類型">
+      <button
+        v-for="option in modes"
+        :key="option.value"
+        type="button"
+        class="button kind"
+        :aria-pressed="mode === option.value"
+        @click="selectMode(option.value)"
+      >
+        {{ option.label }}
+      </button>
+    </div>
   </header>
-  <FlowBoard :words="deck" />
+  <FlowBoard>
+    <template #road="{ count, speed }">
+      <ExploreRoad
+        v-if="view.kind === 'ready'"
+        :key="`${mode}-${view.round.number}`"
+        :round="view.round"
+        :count="count"
+        :speed="speed"
+        @checkpoint="checkpoint"
+      />
+      <p v-else-if="view.kind === 'loading'" class="road-message" role="status">
+        正在準備萌典索引…
+      </p>
+      <div v-else class="road-message stack">
+        <p role="status">目前無法載入萌典索引，請檢查網路後重試。</p>
+        <button class="button" type="button" @click="activate(mode)">重新載入</button>
+      </div>
+    </template>
+  </FlowBoard>
+  <p v-if="view.kind === 'ready'" class="progress">
+    第 {{ view.round.number }} 輪 · {{ explored.toLocaleString('zh-TW') }} /
+    {{ view.round.order.length.toLocaleString('zh-TW') }} 已探索
+  </p>
+  <p v-if="storageError" class="progress" role="status">
+    瀏覽器目前無法儲存探索進度；關閉或重整後可能無法接續。
+  </p>
 </template>
+
+<style scoped>
+.flow-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.kind {
+  min-inline-size: 2.75rem;
+}
+.road-message {
+  padding: 1rem;
+}
+.progress {
+  margin-block-start: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+</style>

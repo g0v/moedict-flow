@@ -1,46 +1,65 @@
 import { computed, ref } from 'vue'
-import { deck } from './deck'
+import { deck, type Word } from './deck'
 
-const storageKey = 'moedict-flow:favorites:v1'
-const knownTitles = new Set(deck.map(({ title }) => title))
+const storageKey = 'moedict-flow:favorites:v2'
+const legacyKey = 'moedict-flow:favorites:v1'
 export const storageUnavailable = ref(false)
 
-export function readFavoriteTitles(raw: string | null): ReadonlySet<string> {
-  if (raw === null) return new Set()
+function readArray(raw: string | null): readonly unknown[] {
+  if (raw === null) return []
   try {
     const value: unknown = JSON.parse(raw)
-    if (!Array.isArray(value)) return new Set()
-    return new Set(
-      value.filter((item): item is string => typeof item === 'string' && knownTitles.has(item)),
-    )
+    return Array.isArray(value) ? value : []
   } catch (error) {
-    if (error instanceof SyntaxError) return new Set()
+    if (error instanceof SyntaxError) return []
     throw error
   }
 }
 
+function isWord(value: unknown): value is Word {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'title' in value &&
+    typeof value.title === 'string' &&
+    'bopomofo' in value &&
+    typeof value.bopomofo === 'string' &&
+    'definition' in value &&
+    typeof value.definition === 'string'
+  )
+}
+
 function loadFavorites() {
   try {
-    return readFavoriteTitles(window.localStorage.getItem(storageKey))
+    const saved = window.localStorage.getItem(storageKey)
+    if (saved !== null) {
+      return [
+        ...new Map(
+          readArray(saved)
+            .filter(isWord)
+            .map((word) => [word.title, word]),
+        ).values(),
+      ]
+    }
+    const legacy = new Set(readArray(window.localStorage.getItem(legacyKey)))
+    return deck.filter(({ title }) => legacy.has(title))
   } catch (error) {
     if (!(error instanceof DOMException)) throw error
     storageUnavailable.value = true
-    return new Set<string>()
+    return []
   }
 }
 
-export const favoriteTitles = ref<ReadonlySet<string>>(loadFavorites())
-export const favoriteWords = computed(() =>
-  deck.filter(({ title }) => favoriteTitles.value.has(title)),
-)
+export const favoriteWords = ref<readonly Word[]>(loadFavorites())
+export const favoriteTitles = computed(() => new Set(favoriteWords.value.map(({ title }) => title)))
 
-export function toggleFavorite(title: string) {
-  const next = new Set(favoriteTitles.value)
-  if (next.has(title)) next.delete(title)
-  else next.add(title)
-  favoriteTitles.value = next
+export function toggleFavorite(word: Word) {
+  const next = favoriteTitles.value.has(word.title)
+    ? favoriteWords.value.filter(({ title }) => title !== word.title)
+    : [...favoriteWords.value, word]
+  favoriteWords.value = next
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify([...next]))
+    window.localStorage.setItem(storageKey, JSON.stringify(next))
     storageUnavailable.value = false
   } catch (error) {
     if (!(error instanceof DOMException)) throw error

@@ -2,11 +2,17 @@
 import type { Word } from '../deck'
 import { favoriteTitles, toggleFavorite } from '../favorites'
 
-defineProps<{ word: Word; compact?: boolean; mirror?: boolean }>()
+defineProps<{
+  word: Word
+  compact?: boolean
+  mirror?: boolean
+  source?: string
+  pending?: boolean
+}>()
 </script>
 
 <template>
-  <article class="word-card" :class="{ compact }" :aria-hidden="mirror || undefined">
+  <article class="word-card" :class="{ compact, live: source }" :aria-hidden="mirror || undefined">
     <div class="word-head">
       <button
         type="button"
@@ -14,13 +20,17 @@ defineProps<{ word: Word; compact?: boolean; mirror?: boolean }>()
         :aria-label="`收藏「${word.title}」`"
         :aria-pressed="favoriteTitles.has(word.title)"
         :tabindex="mirror ? -1 : undefined"
-        @click="toggleFavorite(word.title)"
+        :disabled="pending"
+        @click="toggleFavorite(word)"
       >
         <span aria-hidden="true">{{ favoriteTitles.has(word.title) ? '★' : '☆' }}</span>
       </button>
       <div>
-        <h3>{{ word.title }}</h3>
-        <span class="reading">{{ word.bopomofo }}</span>
+        <h3>
+          <a v-if="source" :href="source" target="_blank" rel="noopener">{{ word.title }}</a>
+          <template v-else>{{ word.title }}</template>
+        </h3>
+        <span v-if="word.bopomofo" class="reading">{{ word.bopomofo }}</span>
       </div>
     </div>
     <p>{{ word.definition }}</p>
@@ -49,6 +59,13 @@ h3 {
   font-family: 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
   font-size: calc(2.1rem - (var(--lane-count, 1) - 1) * 0.225rem);
   line-height: 1.12;
+}
+h3 a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--road-line);
+  text-underline-offset: 0.16em;
+  text-decoration-thickness: 1px;
 }
 .reading {
   color: var(--accent);
@@ -104,5 +121,22 @@ p {
 .compact p {
   margin-block-start: 0.1rem;
   line-height: 1.35;
+}
+.live :is(h3, p) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.live h3 {
+  -webkit-line-clamp: 2;
+}
+.live p {
+  -webkit-line-clamp: 3;
+}
+.live .reading {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

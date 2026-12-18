@@ -12,7 +12,7 @@ type Signal = (typeof signals)[number]
 
 const [red, yellow, green] = signals
 const brakingDuration = 1000
-const props = defineProps<{ words: readonly Word[] }>()
+const props = defineProps<{ words?: readonly Word[] }>()
 const laneCount = ref(1)
 const speedLevel = ref(2)
 const signal = ref<Signal>(
@@ -66,8 +66,9 @@ onUnmounted(() => {
 
 const lanes = computed(() =>
   Array.from({ length: laneCount.value }, (_, index) => {
-    const words = props.words.filter((_, wordIndex) => wordIndex % laneCount.value === index)
-    return words.length > 0 ? words : props.words.slice(0, 1)
+    const source = props.words ?? []
+    const words = source.filter((_, wordIndex) => wordIndex % laneCount.value === index)
+    return words.length > 0 ? words : source.slice(0, 1)
   }),
 )
 </script>
@@ -99,7 +100,7 @@ const lanes = computed(() =>
           id="flow-speed"
           type="range"
           min="1"
-          max="5"
+          max="10"
           step="1"
           :value="speedLevel"
           :aria-valuetext="`第 ${speedLevel} 級`"
@@ -107,7 +108,7 @@ const lanes = computed(() =>
         />
         <span aria-hidden="true">第 {{ speedLevel }} 級</span>
       </div>
-      <fieldset>
+      <fieldset class="lane-count">
         <legend>軌道數</legend>
         <div class="actions lanes">
           <button
@@ -125,14 +126,16 @@ const lanes = computed(() =>
       </fieldset>
     </div>
     <div class="road" :style="{ '--lane-count': laneCount }">
-      <FlowLane
-        v-for="(wordsOnLane, index) in lanes"
-        :key="`${laneCount}-${index}`"
-        :number="index + 1"
-        :compact="laneCount >= 3"
-        :speed="(signal.speed * speedLevel) / 2"
-        :words="wordsOnLane"
-      />
+      <slot name="road" :count="laneCount" :speed="(signal.speed * speedLevel) / 2">
+        <FlowLane
+          v-for="(wordsOnLane, index) in lanes"
+          :key="`${laneCount}-${index}`"
+          :number="index + 1"
+          :compact="laneCount >= 3"
+          :speed="(signal.speed * speedLevel) / 2"
+          :words="wordsOnLane"
+        />
+      </slot>
     </div>
     <p class="flow-caption">
       紅燈暫停、黃燈半速、綠燈全速。按空白鍵可減速後停下，或從紅燈直接恢復播放。黃燈時再按會立即停下。暫停時可橫向捲動看字。
@@ -221,7 +224,7 @@ legend {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 0.55rem;
   }
-  .toolbar fieldset:last-child {
+  .lane-count {
     grid-column: 1 / -1;
   }
   .toolbar .actions {

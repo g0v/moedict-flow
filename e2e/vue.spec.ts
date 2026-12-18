@@ -1,4 +1,36 @@
-import { devices, expect, test, type Locator } from '@playwright/test'
+import { devices, expect, test, type BrowserContext, type Locator } from '@playwright/test'
+import { deck } from '../src/deck'
+
+const defaultIndex = [...deck.map(({ title }) => title), '字卡', '氣象', '越來越快']
+
+async function mockDictionary(context: BrowserContext, index = defaultIndex) {
+  await context.addInitScript(() => {
+    Math.random = () => 0.999
+  })
+  await context.route(/^https:\/\/www\.moedict\.tw\/(?:api\/)?a\//, (route) => {
+    const url = new URL(route.request().url())
+    const headers = { 'Access-Control-Allow-Origin': '*' }
+    if (url.pathname === '/a/index.json') return route.fulfill({ json: index, headers })
+    const title = decodeURIComponent(url.pathname.slice('/api/a/'.length, -5))
+    const fixture = deck.find((word) => word.title === title)
+    return route.fulfill({
+      headers,
+      json: {
+        title,
+        heteronyms: [
+          {
+            bopomofo: fixture?.bopomofo ?? '',
+            definitions: [{ def: `<a>${fixture?.definition ?? `${title}的釋義。`}</a>` }],
+          },
+        ],
+      },
+    })
+  })
+}
+
+test.beforeEach(async ({ context }) => {
+  await mockDictionary(context)
+})
 
 function travelSpeed(lane: Locator, duration: number) {
   return lane.evaluate(async (element, ms) => {
@@ -115,9 +147,13 @@ test('速度滑桿預設第 2 級，能以方向鍵逐級調整實際速度', as
     await expect(slider).toHaveValue(String(level))
   }
   const fast = await travelSpeed(lane, 550)
+  await slider.press('End')
+  await expect(slider).toHaveValue('10')
+  const fastest = await travelSpeed(lane, 350)
   expect(slow).toBeGreaterThan(0)
   expect(slow).toBeLessThan(normal * 0.75)
   expect(fast).toBeGreaterThan(normal * 2)
+  expect(fastest).toBeGreaterThan(fast * 1.55)
 })
 
 test('收藏跨重新整理，能雙向翻卡、只播收藏，也能取消收藏', async ({ page }) => {
@@ -172,6 +208,7 @@ test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ br
     reducedMotion: 'reduce',
   })
   try {
+    await mockDictionary(context)
     const page = await context.newPage()
     const width = () => page.evaluate(() => document.documentElement.scrollWidth)
     await page.goto('/')
@@ -197,4 +234,53 @@ test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ br
   } finally {
     await context.close()
   }
+})
+
+test('只預載鄰近字卡，並可收藏舊版沒有的詞', async ({ page }) => {
+  const requested: string[] = []
+  page.on('request', (request) => {
+    if (request.url().startsWith('https://www.moedict.tw/api/a/')) requested.push(request.url())
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: /紅燈/ }).click()
+  const lane = page.getByRole('region', { name: '第 1 軌' })
+  await expect(lane.getByText('草木初生的芽。')).toBeVisible()
+  expect(requested).not.toContain(`https://www.moedict.tw/api/a/${encodeURIComponent('潮')}.json`)
+  expect(requested).not.toContain(`https://www.moedict.tw/api/a/${encodeURIComponent('字卡')}.json`)
+  await page.getByRole('button', { name: '詞', exact: true }).click()
+  await expect(lane.getByRole('heading')).toHaveText(['字卡', '氣象', '越來越快'])
+  await lane.getByRole('button', { name: '收藏「字卡」' }).click()
+  await page.goto('/favorites')
+  await expect(page.getByText('字卡的釋義。')).toBeVisible()
+})
+
+test('重開頁面保留字詞各自進度，走完全輪才開始下一輪', async ({ context, page }) => {
+  await mockDictionary(context, ['𠮷', '萌', '風', '萌', '字卡', '氣象', '氣象'])
+  await page.goto('/')
+  const lane = page.getByRole('region', { name: '第 1 軌' })
+  await expect(lane.getByRole('heading')).toHaveText(['𠮷', '萌', '風'])
+  await page.getByRole('slider', { name: '速度' }).press('End')
+  await expect(page.getByText(/第 1 輪 · 1 \/ 3/)).toBeVisible()
+  await page.getByRole('button', { name: /紅燈/ }).click()
+  await page.getByRole('button', { name: '詞', exact: true }).click()
+  await expect(page.getByText(/第 1 輪 · 0 \/ 2/)).toBeVisible()
+  await page.close()
+
+  const reopened = await context.newPage()
+  await reopened.emulateMedia({ reducedMotion: 'reduce' })
+  await reopened.goto('/')
+  await expect(reopened.getByRole('button', { name: '詞', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(reopened.getByText(/第 1 輪 · 0 \/ 2/)).toBeVisible()
+  await reopened.getByRole('button', { name: '字', exact: true }).click()
+  await expect(reopened.getByText(/第 1 輪 · 1 \/ 3/)).toBeVisible()
+  await expect(reopened.getByRole('region', { name: '第 1 軌' }).getByRole('heading')).toHaveText([
+    '萌',
+    '風',
+  ])
+  await reopened.getByRole('slider', { name: '速度' }).press('End')
+  await reopened.getByRole('button', { name: /綠燈/ }).click()
+  await expect(reopened.getByText(/第 2 輪 · 0 \/ 3/)).toBeVisible()
 })

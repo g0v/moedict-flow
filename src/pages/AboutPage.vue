@@ -15,11 +15,11 @@
       <h2>辭典資料與授權</h2>
       <p>
         字卡取自教育部<a href="https://dict.revised.moe.edu.tw/">《重編國語辭典修訂本》</a>，由
-        <a href="https://www.moedict.tw/">萌典</a>取得。本站選錄各字的一項釋義，保留原文。
-        辭典內容採
+        <a href="https://www.moedict.tw/">萌典</a
+        >取得。字卡顯示所選義項，保留原文；點字詞可查看完整辭典。 辭典內容採
         <a href="https://creativecommons.org/licenses/by-nd/3.0/tw/">CC BY-ND 3.0 TW</a> 授權。
       </p>
-      <p class="muted">收藏僅儲存在目前的瀏覽器，不需登入，也不會跨裝置同步。</p>
+      <p class="muted">收藏與探索進度僅儲存在目前的瀏覽器，不需登入，也不會跨裝置同步。</p>
     </section>
   </div>
 </template>
