@@ -337,6 +337,43 @@ test('收藏跨重新整理，能雙向翻卡、只播收藏，也能取消收�
   await expect(page.getByRole('heading', { name: '還沒有收藏' })).toBeVisible()
 })
 
+test('收藏列表、翻卡和收藏車流的長釋義都只顯示三行', async ({ page }) => {
+  const definition = '做得過頭，和做得不夠一樣，都不恰當。'.repeat(18)
+  await page.addInitScript(
+    (word) => {
+      localStorage.setItem('moedict-flow:favorites:v2', JSON.stringify([word]))
+    },
+    { title: '過猶不及', bopomofo: '', definition },
+  )
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/favorites')
+
+  async function expectExcerpt(clue: Locator) {
+    await expect(clue).toBeVisible()
+    const { visibleHeight, fullHeight, lineHeight } = await clue.evaluate((element) => ({
+      visibleHeight: element.clientHeight,
+      fullHeight: element.scrollHeight,
+      lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+    }))
+    expect(fullHeight).toBeGreaterThan(visibleHeight)
+    expect(Math.abs(visibleHeight - 3 * lineHeight)).toBeLessThan(1)
+  }
+
+  await expectExcerpt(page.getByRole('article').getByText(definition, { exact: true }))
+  await page.getByRole('button', { name: '看詞猜義' }).click()
+  await page.getByRole('button', { name: '顯示答案' }).click()
+  await expectExcerpt(page.getByText(definition, { exact: true }))
+  await page.getByRole('button', { name: '看義猜詞' }).click()
+  await expectExcerpt(page.getByText(definition, { exact: true }))
+  await page.getByRole('button', { name: '只播放收藏' }).click()
+  const lane = page.getByRole('region', { name: '第 1 軌' })
+  const clue = lane.getByRole('article').getByText(definition, { exact: true })
+  await expectExcerpt(clue)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expectExcerpt(clue)
+})
+
 test('320px 手機可使用四軌與三頁導覽，不撐寬畫面', async ({ browser, browserName, baseURL }) => {
   const context = await browser.newContext({
     baseURL,

@@ -36,7 +36,6 @@ onUnmounted(() => unregister?.())
     class="word-card"
     :class="{
       compact,
-      live: source,
       term: titleLength > 1,
       'long-term': longTerm,
       vehicle: register,
@@ -85,7 +84,7 @@ onUnmounted(() => unregister?.())
         </h3>
       </div>
     </div>
-    <p>{{ word.definition }}</p>
+    <p class="definition-excerpt">{{ word.definition }}</p>
     <kbd v-if="shortcut" class="vehicle-key" aria-hidden="true">{{ shortcut }}</kbd>
   </article>
 </template>
@@ -164,12 +163,6 @@ p {
 .compact p {
   margin-block-start: 0.1rem;
   line-height: 1.35;
-}
-.live p {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  -webkit-line-clamp: 3;
 }
 .word-card.term {
   position: relative;

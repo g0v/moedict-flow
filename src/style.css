@@ -71,6 +71,12 @@ p {
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+.definition-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+}
 h1,
 h2,
 p {
