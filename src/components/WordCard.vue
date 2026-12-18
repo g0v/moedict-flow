@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
 import ZhuyinTitle from './ZhuyinTitle.vue'
 import type { Word } from '../deck'
 import { favoriteTitles, toggleFavorite } from '../favorites'
+import { registerShortcutCard } from './flow-shortcuts'
 
 const props = defineProps<{
   word: Word
@@ -14,12 +15,32 @@ const props = defineProps<{
 const titleLength = computed(() => Array.from(props.word.title).length)
 const longTerm = computed(() => titleLength.value >= 4)
 const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.value - 2) * 0.05))
+const register = inject(registerShortcutCard, undefined)
+const element = ref<HTMLElement>()
+const shortcut = ref<string>()
+let unregister: (() => void) | undefined
+
+function toggleStar() {
+  if (!props.pending) toggleFavorite(props.word)
+}
+
+onMounted(() => {
+  if (element.value) unregister = register?.(element.value, { key: shortcut, toggle: toggleStar })
+})
+onUnmounted(() => unregister?.())
 </script>
 
 <template>
   <article
+    ref="element"
     class="word-card"
-    :class="{ compact, live: source, term: titleLength > 1, 'long-term': longTerm }"
+    :class="{
+      compact,
+      live: source,
+      term: titleLength > 1,
+      'long-term': longTerm,
+      vehicle: register,
+    }"
     :style="
       titleLength > 1
         ? {
@@ -38,9 +59,10 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
         class="star"
         :aria-label="`收藏「${word.title}」`"
         :aria-pressed="favoriteTitles.has(word.title)"
+        :aria-keyshortcuts="pending ? undefined : shortcut"
         :tabindex="mirror ? -1 : undefined"
         :disabled="pending"
-        @click="toggleFavorite(word)"
+        @click="toggleStar"
       >
         <span aria-hidden="true">{{ favoriteTitles.has(word.title) ? '★' : '☆' }}</span>
       </button>
@@ -64,6 +86,7 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
       </div>
     </div>
     <p>{{ word.definition }}</p>
+    <kbd v-if="shortcut" class="vehicle-key" aria-hidden="true">{{ shortcut }}</kbd>
   </article>
 </template>
 
@@ -183,5 +206,17 @@ p {
 .term p {
   align-self: start;
   margin-block-start: calc(var(--star-size) + 0.25rem);
+}
+.word-card.vehicle {
+  position: relative;
+  padding-block-end: 0.95rem;
+}
+.vehicle-key {
+  position: absolute;
+  inset-block-end: 0.15rem;
+  inset-inline-end: 0.35rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1;
 }
 </style>

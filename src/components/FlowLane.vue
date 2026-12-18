@@ -4,6 +4,7 @@ import ExploreEntry from './ExploreEntry.vue'
 import WordCard from './WordCard.vue'
 import type { Word } from '../deck'
 import type { Ticket } from '../exploration'
+import { provideLaneShortcuts } from './flow-shortcuts'
 
 const props = defineProps<{
   number: number
@@ -13,6 +14,7 @@ const props = defineProps<{
   entries?: readonly Ticket[]
 }>()
 const emit = defineEmits<{ pass: [ticket: Ticket] }>()
+provideLaneShortcuts(props.number)
 const viewport = ref<HTMLElement>()
 const groups = ref<HTMLElement[]>([])
 const stream = ref<HTMLElement>()

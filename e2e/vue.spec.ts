@@ -48,7 +48,7 @@ function travelSpeed(lane: Locator, duration: number) {
   }, duration)
 }
 
-test('首頁預設一軌，可切到五軌再切回', async ({ page }) => {
+test('首頁預設一軌，最多切到四軌再切回', async ({ page }) => {
   await page.goto('/')
   const lanes = page.getByRole('region', { name: /^第 \d 軌$/ })
   await expect(lanes).toHaveCount(1)
@@ -56,16 +56,90 @@ test('首頁預設一軌，可切到五軌再切回', async ({ page }) => {
   const fontSize = () => card.evaluate((heading) => parseFloat(getComputedStyle(heading).fontSize))
   const singleLaneFont = await fontSize()
 
-  await page.getByRole('button', { name: '5 軌' }).click()
-  await expect(lanes).toHaveCount(5)
+  await expect(page.getByRole('button', { name: '5 軌' })).toHaveCount(0)
+  await page.getByRole('button', { name: '4 軌' }).click()
+  await expect(lanes).toHaveCount(4)
   await expect(
-    page.getByRole('region', { name: '第 5 軌' }).getByRole('heading', { name: '風' }),
+    page.getByRole('region', { name: '第 4 軌' }).getByRole('heading', { name: '春' }),
   ).toBeVisible()
   await expect(lanes.last()).toBeInViewport({ ratio: 1 })
   expect(await fontSize()).toBeLessThan(singleLaneFont)
 
   await page.getByRole('button', { name: '1 軌' }).click()
   await expect(lanes).toHaveCount(1)
+})
+
+test('舊的五軌設定以四軌開啟', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('moedict-flow:lane-count', '5'))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '4 軌' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: /^第 \d 軌$/ })).toHaveCount(4)
+})
+
+test('四軌各用一列鍵盤，按卡片標示的鍵可收藏及取消', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '4 軌' }).click()
+
+  for (const [laneNumber, title, nextTitle, key, nextKey] of [
+    [1, '萌', '風', '1', '2'],
+    [2, '字', '雨', 'q', 'w'],
+    [3, '流', '山', 'a', 's'],
+    [4, '春', '海', 'z', 'x'],
+  ] as const) {
+    const lane = page.getByRole('region', { name: `第 ${laneNumber} 軌` })
+    const star = lane.getByRole('button', { name: `收藏「${title}」` })
+    const nextStar = lane.getByRole('button', { name: `收藏「${nextTitle}」` })
+    await expect(lane.locator('kbd').first()).toHaveText(key)
+    await expect(star).toHaveAttribute('aria-keyshortcuts', key)
+    await expect(nextStar).toHaveAttribute('aria-keyshortcuts', nextKey)
+    await page.keyboard.down(key)
+    await page.keyboard.down(key)
+    await page.keyboard.up(key)
+    await expect(star).toHaveAttribute('aria-pressed', 'true')
+    await expect(nextStar).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press(key)
+    await expect(star).toHaveAttribute('aria-pressed', 'false')
+  }
+})
+
+test('車卡完全離開軌道才將快捷鍵移給下一張', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 600, height: 900 })
+  await page.goto('/')
+  const lane = page.getByRole('region', { name: '第 1 軌' })
+  const viewport = lane.locator('.viewport')
+  const first = lane.getByRole('button', { name: '收藏「萌」' })
+  const second = lane.getByRole('button', { name: '收藏「字」' })
+  await expect(first).toHaveAttribute('aria-keyshortcuts', '1')
+  await expect(second).toHaveAttribute('aria-keyshortcuts', '2')
+
+  await viewport.evaluate((element) => {
+    const card = element.querySelector('article')
+    if (!card) throw new Error('找不到第一張車卡')
+    element.scrollLeft +=
+      Math.ceil(card.getBoundingClientRect().right - element.getBoundingClientRect().left) - 24
+  })
+  await expect(first).toBeInViewport()
+  await expect(first).toHaveAttribute('aria-keyshortcuts', '1')
+
+  await viewport.evaluate((element) => {
+    element.scrollLeft += 32
+  })
+  await expect(first).not.toHaveAttribute('aria-keyshortcuts', '1')
+  await expect(second).toHaveAttribute('aria-keyshortcuts', '1')
+  await page.keyboard.press('1')
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+
+  // Resuming playback removes the off-screen card and compensates the scroll position.
+  await page.getByRole('button', { name: /綠燈/ }).click()
+  await expect(first).toHaveCount(0)
+  await page.getByRole('button', { name: /紅燈/ }).click()
+  await expect(second).toHaveAttribute('aria-keyshortcuts', '1')
+  await page.keyboard.press('1')
+  await expect(second).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('重新整理後保留軌道數和速度，收藏車流也沿用', async ({ page }) => {
@@ -256,13 +330,14 @@ test('收藏跨重新整理，能雙向翻卡、只播收藏，也能取消收�
   await page.keyboard.press('Space')
   await expect(page.getByRole('button', { name: /綠燈/ })).toHaveAttribute('aria-pressed', 'true')
   await red.click()
-  await star.click()
+  await expect(lane.locator('kbd').first()).toHaveText('1')
+  await page.keyboard.press('1')
   await expect(page.getByRole('heading', { name: '還沒有收藏' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: '還沒有收藏' })).toBeVisible()
 })
 
-test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ browser, browserName, baseURL }) => {
+test('320px 手機可使用四軌與三頁導覽，不撐寬畫面', async ({ browser, browserName, baseURL }) => {
   const context = await browser.newContext({
     baseURL,
     viewport: { width: 320, height: 740 },
@@ -282,8 +357,10 @@ test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ br
     await yellow.tap()
     await expect(yellow).toHaveAttribute('aria-pressed', 'true')
     await red.tap()
-    await page.getByRole('button', { name: '5 軌' }).tap()
-    await expect(page.getByRole('region', { name: '第 5 軌' })).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: '4 軌' }).tap()
+    const lastLane = page.getByRole('region', { name: '第 4 軌' })
+    await expect(lastLane).toBeInViewport({ ratio: 1 })
+    await expect(lastLane.locator('kbd').first()).toHaveText('z')
     expect(await width()).toBe(320)
     await page.getByRole('button', { name: '收藏「萌」' }).tap()
     await page.getByRole('link', { name: '收藏', exact: true }).tap()

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import FlowLane from './FlowLane.vue'
 import type { Word } from '../deck'
 import { readSetting, saveSetting } from '../flow-settings'
+import { maxLaneCount } from './flow-shortcuts'
 
 const signals = [
   { color: 'red', label: '紅燈', action: '暫停', speed: 0 },
@@ -13,10 +14,10 @@ type Signal = (typeof signals)[number]
 
 const [red, yellow, green] = signals
 const brakingDuration = 1000
-const maxLaneCount = 5
 const maxSpeedLevel = 10
 const props = defineProps<{ words?: readonly Word[] }>()
-const laneCount = ref(readSetting('lane-count', 1, maxLaneCount))
+// Keep the densest layout for users who previously selected five lanes.
+const laneCount = ref(Math.min(maxLaneCount, readSetting('lane-count', 1, 5)))
 const speedLevel = ref(readSetting('speed-level', 2, maxSpeedLevel))
 const signal = ref<Signal>(
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ? red : green,
@@ -147,7 +148,7 @@ const lanes = computed(() =>
       </slot>
     </div>
     <p class="flow-caption">
-      紅燈暫停、黃燈半速、綠燈全速。按空白鍵可減速後停下，或從紅燈直接恢復播放。黃燈時再按會立即停下。暫停時可橫向捲動看字。
+      紅燈暫停、黃燈半速、綠燈全速。按空白鍵可減速後停下，或從紅燈直接恢復播放。黃燈時再按會立即停下。暫停時可橫向捲動看字。按車卡右下角標示的鍵，可收藏或取消收藏。
     </p>
   </section>
 </template>
