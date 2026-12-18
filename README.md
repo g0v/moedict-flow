@@ -29,3 +29,9 @@ favicon 和 iOS／Android 圖示沿用萌典公開資產；安裝設定見 `publ
 首次探索時載入完整索引、去重，再用 Fisher–Yates 洗牌。接近入場時才請求字卡詳情；字卡離開軌道才算完成。IndexedDB 保存字、詞各自的排列與進度，全部流完才洗下一輪。新詞目會在建立新的索引快照時納入；既有探索維持原排列，不會因上游更新重置。字卡能收藏後離線複習；新字卡的詳情仍需連線。
 
 辭典內容取自教育部《重編國語辭典修訂本》，經[萌典](https://www.moedict.tw/)取得，採 [CC BY-ND 3.0 TW](https://creativecommons.org/licenses/by-nd/3.0/tw/) 授權。`src/deck.ts` 的固定字卡只用於讀取舊版收藏。
+
+## 專案授權
+
+萌典字流的作者為 **Bestian Tang**。本專案的原創程式碼採 [CC0 1.0 Universal](LICENSE)。
+
+第三方內容不在本專案的 CC0 聲明範圍內。辭典內容維持上述 CC BY-ND 3.0 TW 授權；沿用的萌典圖示等資產依其來源的授權條款。
