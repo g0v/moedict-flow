@@ -6,9 +6,7 @@
   <div class="about-grid">
     <section class="panel stack">
       <h2>專案原始碼</h2>
-      <p class="muted">
-        這是萌典字流的 MVP。原始碼預計放在 g0v 的 GitHub 專案；目前該儲存庫尚未建立。
-      </p>
+      <p class="muted">萌典字流由 Bestian Tang 開發，原創程式碼以 CC0 1.0 Universal 釋出。</p>
       <a class="button primary" href="https://github.com/g0v/moedict-flow">前往 GitHub ↗</a>
     </section>
     <section class="panel stack">
