@@ -63,7 +63,7 @@ function restart() {
     <h2 id="review-heading">{{ mode === 'word' ? '看詞猜義' : '看義猜詞' }}</h2>
     <div v-if="current && step" class="stack">
       <div class="prompt stack" aria-live="polite">
-        <p class="muted">第 {{ step.position }} / {{ words.length }} 張</p>
+        <p class="muted">第 {{ step.wordIndex + 1 }} / {{ words.length }} 張</p>
         <p v-if="mode === 'word'" class="word">
           <ZhuyinTitle :title="current.title" :reading="current.bopomofo" />
         </p>
