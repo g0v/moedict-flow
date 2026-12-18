@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import WordCard from './WordCard.vue'
 import type { Word } from '../deck'
 
-const props = defineProps<{ number: number; playing: boolean; words: readonly Word[] }>()
+const props = defineProps<{ number: number; speed: number; words: readonly Word[] }>()
 const viewport = ref<HTMLElement>()
 const groups = ref<HTMLElement[]>([])
 const visible = ref(false)
@@ -11,7 +11,7 @@ const keyboardFocus = ref(false)
 const wordsOnLoop = computed(() =>
   Array.from({ length: Math.max(1, Math.ceil(8 / props.words.length)) }, () => props.words).flat(),
 )
-const moving = computed(() => props.playing && visible.value && !keyboardFocus.value)
+const moving = computed(() => props.speed > 0 && visible.value && !keyboardFocus.value)
 let frame = 0
 let lastTime: number | undefined
 let position = 0
@@ -25,7 +25,7 @@ function advance(now: number) {
   // Keep subpixel progress between frames: scrollLeft can round on some displays.
   if (lastTime === undefined || lane.scrollLeft !== lastScroll) position = lane.scrollLeft
   const elapsed = lastTime === undefined ? 0 : Math.min(now - lastTime, 50)
-  position = (position + (elapsed * (25 + props.number * 3)) / 1000) % loopWidth
+  position = (position + (elapsed * (25 + props.number * 3) * props.speed) / 1000) % loopWidth
   lane.scrollLeft = position
   lastScroll = lane.scrollLeft
   lastTime = now

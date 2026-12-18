@@ -16,6 +16,7 @@
   --gold: #784807;
   --gold-bg: #f8ecd1;
   --danger: #ac3e3e;
+  --caution: #ab6800;
   --go: #21805d;
 }
 
@@ -34,6 +35,7 @@
     --gold: #ffdc96;
     --gold-bg: #513b20;
     --danger: #ff9999;
+    --caution: #f1c35d;
     --go: #85deac;
   }
 }

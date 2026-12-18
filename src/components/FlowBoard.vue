@@ -1,11 +1,77 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import FlowLane from './FlowLane.vue'
 import type { Word } from '../deck'
 
+const signals = [
+  { color: 'red', label: '紅燈', action: '暫停', speed: 0 },
+  { color: 'yellow', label: '黃燈', action: '減速', speed: 0.5 },
+  { color: 'green', label: '綠燈', action: '播放', speed: 1 },
+] as const
+type Signal = (typeof signals)[number]
+
+const [red, yellow, green] = signals
+const brakingDuration = 1000
 const props = defineProps<{ words: readonly Word[] }>()
 const laneCount = ref(1)
-const playing = ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+const signal = ref<Signal>(
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? red : green,
+)
+let stopTimer: number | undefined
+
+function setSignal(next: Signal) {
+  window.clearTimeout(stopTimer)
+  signal.value = next
+}
+
+function chooseSignal(next: Signal, event: MouseEvent) {
+  setSignal(next)
+  // Leave the shortcut available after a pointer click, without dropping keyboard focus.
+  if (event.detail > 0 && event.currentTarget instanceof HTMLButtonElement) {
+    event.currentTarget.blur()
+  }
+}
+
+function handleSpace(event: KeyboardEvent) {
+  if (
+    event.key !== ' ' ||
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.isComposing
+  )
+    return
+  if (
+    event.target instanceof HTMLElement &&
+    (event.target.isContentEditable ||
+      event.target.closest('button, a[href], input, select, textarea, summary, [role="button"]'))
+  )
+    return
+
+  event.preventDefault()
+  if (event.repeat) return
+  switch (signal.value.color) {
+    case 'red':
+      setSignal(green)
+      break
+    case 'yellow':
+      setSignal(red)
+      break
+    case 'green':
+      setSignal(yellow)
+      stopTimer = window.setTimeout(() => setSignal(red), brakingDuration)
+      break
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', handleSpace))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleSpace)
+  window.clearTimeout(stopTimer)
+})
+
 const lanes = computed(() =>
   Array.from({ length: laneCount.value }, (_, index) => {
     const words = props.words.filter((_, wordIndex) => wordIndex % laneCount.value === index)
@@ -15,33 +81,25 @@ const lanes = computed(() =>
 </script>
 
 <template>
-  <section class="flow-board" aria-labelledby="flow-heading">
+  <section class="flow-board" aria-labelledby="flow-heading" aria-keyshortcuts="Space">
     <h2 id="flow-heading" class="visually-hidden">字卡車流</h2>
     <div class="toolbar">
       <fieldset>
         <legend>紅綠燈</legend>
         <div class="actions">
           <button
+            v-for="choice in signals"
+            :key="choice.color"
             type="button"
             class="button signal"
-            :aria-pressed="!playing"
-            @click="playing = false"
+            :aria-pressed="signal.color === choice.color"
+            @click="chooseSignal(choice, $event)"
           >
-            <span class="lamp stop" aria-hidden="true"></span> 紅燈<span class="signal-extra"
-              >・暫停</span
-            >
-          </button>
-          <button
-            type="button"
-            class="button signal"
-            :aria-pressed="playing"
-            @click="playing = true"
-          >
-            <span class="lamp go" aria-hidden="true"></span> 綠燈<span class="signal-extra"
-              >・播放</span
-            >
+            <span class="lamp" :class="choice.color" aria-hidden="true"></span>
+            {{ choice.label }}<span class="signal-extra">・{{ choice.action }}</span>
           </button>
         </div>
+        <span class="visually-hidden" role="status">{{ signal.label }}，{{ signal.action }}</span>
       </fieldset>
       <fieldset>
         <legend>軌道數</legend>
@@ -65,11 +123,13 @@ const lanes = computed(() =>
         v-for="(wordsOnLane, index) in lanes"
         :key="`${laneCount}-${index}`"
         :number="index + 1"
-        :playing="playing"
+        :speed="signal.speed"
         :words="wordsOnLane"
       />
     </div>
-    <p class="flow-caption">紅燈會停在原地；綠燈會從原處接著走。暫停時也能橫向捲動看字。</p>
+    <p class="flow-caption">
+      紅燈暫停、黃燈半速、綠燈全速。按空白鍵可減速後停下，或從紅燈直接恢復播放。黃燈時再按會立即停下。暫停時可橫向捲動看字。
+    </p>
   </section>
 </template>
 
@@ -107,10 +167,13 @@ legend {
   border-radius: 50%;
   margin-inline-end: 0.2rem;
 }
-.stop {
+.red {
   background: var(--danger);
 }
-.go {
+.yellow {
+  background: var(--caution);
+}
+.green {
   background: var(--go);
 }
 .lanes .button {
@@ -132,6 +195,9 @@ legend {
   }
   .signal {
     padding-inline: 0.55rem;
+  }
+  .signal-extra {
+    display: none;
   }
 }
 </style>
