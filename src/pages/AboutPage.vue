@@ -19,6 +19,13 @@
       </p>
       <p class="muted">收藏與探索進度僅儲存在目前的瀏覽器，不需登入，也不會跨裝置同步。</p>
     </section>
+    <section class="panel stack">
+      <h2>錯誤回報與功能許願</h2>
+      <p class="muted">
+        遇到問題，或有想要的新功能？歡迎到 GitHub 留言。回報錯誤時，可以附上操作步驟和你看到的結果。
+      </p>
+      <a class="button" href="https://github.com/g0v/moedict-flow/issues">前往 GitHub Issues ↗</a>
+    </section>
   </div>
 </template>
 

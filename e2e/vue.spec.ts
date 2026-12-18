@@ -367,11 +367,22 @@ test('320px 手機可使用四軌與三頁導覽，不撐寬畫面', async ({ br
     await expect(page.getByRole('heading', { name: '已收藏 1 張' })).toBeVisible()
     expect(await width()).toBe(320)
     await page.getByRole('link', { name: '關於', exact: true }).tap()
-    await expect(page.getByRole('link', { name: /前往 GitHub/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: '前往 GitHub ↗', exact: true })).toHaveAttribute(
       'href',
       'https://github.com/g0v/moedict-flow',
     )
+    const feedback = page.locator('section').filter({
+      has: page.getByRole('heading', { name: '錯誤回報與功能許願' }),
+    })
+    await expect(feedback.getByRole('link', { name: /GitHub Issues/ })).toHaveAttribute(
+      'href',
+      'https://github.com/g0v/moedict-flow/issues',
+    )
     expect(await width()).toBe(320)
+    await feedback.evaluate((card) => card.scrollIntoView({ block: 'center' }))
+    await expect(feedback).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(feedback).toBeInViewport({ ratio: 1 })
   } finally {
     await context.close()
   }
