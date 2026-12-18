@@ -28,7 +28,7 @@ index.html            靜態搜尋／社群分享標籤
 | 三頁導覽與全域色彩       | `src/App.vue`、`src/router/index.ts`、`src/style.css`                      | 只有車流掛載時才接管空白鍵            |
 | 辭典索引、詳細資料與快取 | `src/moedict.ts`、`src/exploration.ts`                                     | 索引與詳情使用不同格式的公開端點      |
 | 續播、重洗、收藏         | `src/pages/FlowPage.vue`、`src/exploration-storage.ts`、`src/favorites.ts` | 探索走 IndexedDB，收藏走 localStorage |
-| 分享與安裝資產           | `index.html`、`vite.config.ts`、`public/manifest.json`                     | `VITE_SITE_URL` 只在有正式網址時設定  |
+| 分享與安裝資產           | `index.html`、`vite.config.ts`、`public/manifest.json`                     | 預設使用 `https://flow.moedict.tw/`   |
 | 回歸測試                 | `src/__tests__/`、`e2e/vue.spec.ts`                                        | 一般套件測試不呼叫正式萌典            |
 
 ## 程式入口
@@ -48,7 +48,7 @@ index.html            靜態搜尋／社群分享標籤
 - 不把演示或測試用的固定字卡加回首頁索引；同樣不要在測試改用正式萌典。
 - 不把 `dist/`、`node_modules/`、Playwright 產物或本機環境檔納入提交。
 - 靜態主機要把 `/favorites`、`/about` 等前端路由回退到 `index.html`；`robots.txt` 和 manifest 仍應回傳原本檔案。
-- 發布前設定 `VITE_SITE_URL` 為實際公開首頁，不能拿萌典原站或推測的網域當 canonical。主畫面捷徑不等於離線應用。
+- canonical 與 `og:url` 預設指向 `https://flow.moedict.tw/`；改用其他公開部署點時，設定 `VITE_SITE_URL` 為實際公開首頁，不能使用萌典原站或推測的網域。主畫面捷徑不等於離線應用。
 - iOS 的 180px touch icon 由 `index.html` 引用；Android 的 192／512px 圖示由 manifest 引用。社群分享圖用萌典的公開 512px PNG。
 
 ## 指令

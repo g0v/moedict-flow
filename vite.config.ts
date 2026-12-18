@@ -3,15 +3,16 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+const defaultSiteUrl = 'https://flow.moedict.tw/'
+
 function publicSiteMetadata(): Plugin {
-  let configured: string | undefined
+  let configured = defaultSiteUrl
   return {
     name: 'public-site-metadata',
     configResolved(config) {
-      configured = config.env.VITE_SITE_URL
+      configured = config.env.VITE_SITE_URL || defaultSiteUrl
     },
     transformIndexHtml() {
-      if (!configured) return []
       const url = new URL(configured)
       if (
         !['https:', 'http:'].includes(url.protocol) ||

@@ -25,7 +25,7 @@ bun run test:e2e --project=chromium
 
 第一次跑瀏覽器測試前，執行 `bunx playwright install chromium`。若部署到靜態主機，請將 `/favorites` 和 `/about` 等 SPA 網址回退到 `index.html`。
 
-正式部署時，在建置環境設定 `VITE_SITE_URL` 為公開首頁的完整 HTTPS 網址，建置才會寫入 canonical 與 `og:url`。還沒有正式網址時不填，避免分享連到錯的站。
+正式部署網址是 [flow.moedict.tw](https://flow.moedict.tw/)。建置預設會以此網址寫入 canonical 與 `og:url`；若部署到不同的公開網址，可在建置環境設定 `VITE_SITE_URL` 為該站首頁的完整 HTTPS 網址。
 
 favicon 和 iOS／Android 圖示沿用萌典公開資產；安裝設定見 `public/manifest.json`。主畫面捷徑不代表整站可以離線使用，新詞目的詳情仍需連線。
 
