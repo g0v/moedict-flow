@@ -281,7 +281,7 @@ test('注音在各字右方直排，輕聲點在上方而三聲在右側', async
 })
 
 test('詞卡左欄由右向左直書、右欄顯示釋義，單字維持原版面', async ({ context, page }) => {
-  const short = '下床'
+  const short = '一點點'
   const four = '章決句斷'
   const long = '肘頭霍散腦'
   await mockDictionary(context, ['萌', short, four, long], {
@@ -342,10 +342,13 @@ test('詞卡左欄由右向左直書、右欄顯示釋義，單字維持原版�
     const fourCard = await geometry(four)
     expect(fourCard.readsVertically).toBe(true)
     expect(fourCard.fitsTitle).toBe(true)
-    expect(fourCard.titleFraction).toBeCloseTo(0.4, 2)
+    expect(shortCard.titleFraction).toBeCloseTo(0.4, 2)
+    expect(fourCard.titleFraction).toBeCloseTo(0.6, 2)
+    expect(longCard.titleFraction).toBeCloseTo(0.6, 2)
     expect(fourCard.definitionGap).toBeGreaterThan(0)
     expect(fourCard.overflow).toBe(0)
     expect(longCard.scale).toBeLessThan(shortCard.scale)
+    expect(longCard.scale).toBeGreaterThan(shortCard.scale * 0.75)
     expect(longCard.top).toBeGreaterThan(0)
     expect(longCard.right).toBeGreaterThan(0)
     expect(longCard.titleGap).toBeGreaterThan(0)

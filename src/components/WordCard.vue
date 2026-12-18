@@ -12,19 +12,21 @@ const props = defineProps<{
   pending?: boolean
 }>()
 const titleLength = computed(() => Array.from(props.word.title).length)
+const longTerm = computed(() => titleLength.value >= 4)
 const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.value - 2) * 0.05))
 </script>
 
 <template>
   <article
     class="word-card"
-    :class="{ compact, live: source, term: titleLength > 1 }"
+    :class="{ compact, live: source, term: titleLength > 1, 'long-term': longTerm }"
     :style="
       titleLength > 1
         ? {
             '--title-scale': titleScale,
-            '--title-max-size':
-              titleLength > 3 ? 'min(29cqi, 45cqi - 0.75rem)' : 'min(58cqi, 90cqi - 0.75rem)',
+            '--title-max-size': longTerm
+              ? 'min(29cqi, 45cqi - 0.75rem)'
+              : 'min(58cqi, 90cqi - 0.75rem)',
           }
         : undefined
     "
@@ -148,6 +150,9 @@ p {
   column-gap: 0.4rem;
   --card-inset: 0.7rem;
   --star-size: 2.75rem;
+}
+.word-card.long-term {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 .word-card.term.compact {
   --card-inset: 0.35rem;
