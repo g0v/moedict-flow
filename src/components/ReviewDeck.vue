@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import ZhuyinTitle from './ZhuyinTitle.vue'
 import type { Word } from '../deck'
 
 const props = defineProps<{ words: readonly Word[]; mode: 'word' | 'definition' }>()
@@ -25,14 +26,14 @@ function restart() {
       <div class="prompt stack" aria-live="polite">
         <p class="muted">第 {{ index + 1 }} / {{ words.length }} 張</p>
         <p v-if="mode === 'word'" class="word">
-          {{ current.title }} <small>{{ current.bopomofo }}</small>
+          <ZhuyinTitle :title="current.title" :reading="current.bopomofo" />
         </p>
         <p v-else class="clue">{{ current.definition }}</p>
         <div v-if="revealed" class="answer stack">
           <p class="muted">答案</p>
           <p v-if="mode === 'word'" class="clue">{{ current.definition }}</p>
           <p v-else class="word">
-            {{ current.title }} <small>{{ current.bopomofo }}</small>
+            <ZhuyinTitle :title="current.title" :reading="current.bopomofo" />
           </p>
         </div>
       </div>
@@ -73,11 +74,6 @@ function restart() {
 .word {
   font-size: 2rem;
   font-weight: 700;
-}
-.word small {
-  font-size: 0.95rem;
-  color: var(--accent);
-  white-space: nowrap;
 }
 .clue {
   font-size: 1.12rem;

@@ -3,7 +3,11 @@ import { deck } from '../src/deck'
 
 const defaultIndex = [...deck.map(({ title }) => title), '字卡', '氣象', '越來越快']
 
-async function mockDictionary(context: BrowserContext, index = defaultIndex) {
+async function mockDictionary(
+  context: BrowserContext,
+  index = defaultIndex,
+  readings: Record<string, string> = {},
+) {
   await context.addInitScript(() => {
     Math.random = () => 0.999
   })
@@ -19,7 +23,7 @@ async function mockDictionary(context: BrowserContext, index = defaultIndex) {
         title,
         heteronyms: [
           {
-            bopomofo: fixture?.bopomofo ?? '',
+            bopomofo: readings[title] ?? fixture?.bopomofo ?? '',
             definitions: [{ def: `<a>${fixture?.definition ?? `${title}的釋義。`}</a>` }],
           },
         ],
@@ -179,9 +183,9 @@ test('收藏跨重新整理，能雙向翻卡、只播收藏，也能取消收�
 
   await page.getByRole('button', { name: '看義猜詞' }).click()
   const reverse = page.getByRole('region', { name: '看義猜詞' })
-  await expect(reverse.getByText('ㄇㄥˊ')).toHaveCount(0)
+  await expect(reverse.getByTitle('ㄇㄥˊ')).toHaveCount(0)
   await reverse.getByRole('button', { name: '顯示答案' }).click()
-  await expect(reverse.getByText('ㄇㄥˊ')).toBeVisible()
+  await expect(reverse.getByTitle('ㄇㄥˊ')).toBeVisible()
 
   await page.getByRole('button', { name: '只播放收藏' }).click()
   const lane = page.getByRole('region', { name: '第 1 軌' })
@@ -234,6 +238,46 @@ test('320px 手機可使用五軌與三頁導覽，不撐寬畫面', async ({ br
   } finally {
     await context.close()
   }
+})
+
+test('注音在各字右方直排，輕聲點在上方而三聲在右側', async ({ context, page }) => {
+  await mockDictionary(context, ['萌', '大好嗎'], { 大好嗎: 'ㄉㄚˋ ㄏㄠˇ ˙ㄇㄚ' })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '萌' }).getByTitle('ㄇㄥˊ')).toBeVisible()
+  await page.getByRole('button', { name: '詞', exact: true }).click()
+  const heading = page.getByRole('heading', { name: '大好嗎' })
+  await expect(heading.getByTitle('ㄇㄚ˙')).toBeVisible()
+  const geometry = await heading.evaluate((node) => {
+    const bounds = (scope: Element, selector: string) => {
+      const element = scope.querySelector(selector)
+      if (!element) throw new Error(`找不到 ${selector}`)
+      return element.getBoundingClientRect()
+    }
+    return Array.from(node.querySelectorAll('.segment')).map((segment) => {
+      const base = bounds(segment, '.letter')
+      const first = bounds(segment, '.symbol:first-of-type, .neutral + .symbol')
+      const last = bounds(segment, '.symbol:last-of-type')
+      const tone = segment.querySelector('.neutral, .tone')
+      const mark = tone?.getBoundingClientRect()
+      return {
+        rightOfLetter: first.left >= base.right,
+        vertical: last.top >= first.bottom && last.left === first.left,
+        toneAligned:
+          mark !== undefined &&
+          (tone?.matches('.neutral')
+            ? mark.bottom <= first.top && mark.left >= first.left && mark.right <= first.right
+            : mark.left >= last.right && mark.bottom < last.bottom),
+      }
+    })
+  })
+  expect(geometry).toEqual(
+    Array.from({ length: 3 }, () => ({
+      rightOfLetter: true,
+      vertical: true,
+      toneAligned: true,
+    })),
+  )
 })
 
 test('長詞縮小字級且星號不越界，單字星號仍使用原版面', async ({ context, page }) => {

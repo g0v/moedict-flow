@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ZhuyinTitle from './ZhuyinTitle.vue'
 import type { Word } from '../deck'
 import { favoriteTitles, toggleFavorite } from '../favorites'
 
@@ -34,11 +35,17 @@ const titleScale = computed(() => Math.max(0.7, 1 - Math.max(0, titleLength.valu
         <span aria-hidden="true">{{ favoriteTitles.has(word.title) ? '★' : '☆' }}</span>
       </button>
       <div>
-        <h3>
-          <a v-if="source" :href="source" target="_blank" rel="noopener">{{ word.title }}</a>
-          <template v-else>{{ word.title }}</template>
+        <h3 :aria-label="word.title">
+          <component
+            :is="source ? 'a' : 'span'"
+            :href="source"
+            :target="source ? '_blank' : undefined"
+            :rel="source ? 'noopener' : undefined"
+            :aria-label="source ? word.title : undefined"
+          >
+            <ZhuyinTitle :title="word.title" :reading="word.bopomofo" />
+          </component>
         </h3>
-        <span v-if="word.bopomofo" class="reading">{{ word.bopomofo }}</span>
       </div>
     </div>
     <p>{{ word.definition }}</p>
@@ -75,11 +82,6 @@ h3 a {
   text-underline-offset: 0.16em;
   text-decoration-thickness: 1px;
 }
-.reading {
-  color: var(--accent);
-  font-size: calc(0.9rem - (var(--lane-count, 1) - 1) * 0.035rem);
-  font-weight: 650;
-}
 .star {
   flex: none;
   display: grid;
@@ -113,12 +115,6 @@ p {
 .compact .word-head {
   display: block;
 }
-.compact .word-head > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.3rem;
-}
 .compact .star {
   float: right;
   inline-size: 2rem;
@@ -130,22 +126,11 @@ p {
   margin-block-start: 0.1rem;
   line-height: 1.35;
 }
-.live :is(h3, p) {
+.live p {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-.live h3 {
-  -webkit-line-clamp: 2;
-}
-.live p {
   -webkit-line-clamp: 3;
-}
-.live .reading {
-  max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .word-card.term {
   position: relative;
@@ -166,18 +151,5 @@ p {
   display: block;
   min-block-size: var(--star-size);
   padding-inline-end: calc(var(--star-size) + 0.4rem);
-}
-.term .word-head > div {
-  display: block;
-}
-.term h3 {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.term .reading {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>
