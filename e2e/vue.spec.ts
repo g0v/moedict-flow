@@ -68,6 +68,66 @@ test('首頁預設一軌，可切到五軌再切回', async ({ page }) => {
   await expect(lanes).toHaveCount(1)
 })
 
+test('重新整理後保留軌道數和速度，收藏車流也沿用', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: '3 軌' }).click()
+  const slider = page.getByRole('slider', { name: '速度' })
+  await slider.press('End')
+  await page.getByRole('button', { name: '收藏「萌」' }).click()
+
+  await page.reload()
+  const lanes = page.getByRole('region', { name: /^第 \d 軌$/ })
+  await expect(lanes).toHaveCount(3)
+  await expect(page.getByRole('button', { name: '3 軌' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(slider).toHaveValue('10')
+
+  await page.getByRole('link', { name: '收藏', exact: true }).click()
+  await page.getByRole('button', { name: '只播放收藏' }).click()
+  await expect(lanes).toHaveCount(3)
+  await expect(slider).toHaveValue('10')
+})
+
+test('軌道設定無效或速度設定空白時使用預設值', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('moedict-flow:lane-count', '3.5')
+    localStorage.setItem('moedict-flow:speed-level', '')
+  })
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: /^第 \d 軌$/ })).toHaveCount(1)
+  await expect(page.getByRole('slider', { name: '速度' })).toHaveValue('2')
+})
+
+test('無法讀寫車流設定時仍可調整軌道和速度', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { getItem, setItem } = Storage.prototype
+    const deny = (key: string) => {
+      if (key === 'moedict-flow:lane-count' || key === 'moedict-flow:speed-level') {
+        throw new DOMException('無法存取車流設定', 'SecurityError')
+      }
+    }
+    Storage.prototype.getItem = function (this: Storage, key: string) {
+      deny(key)
+      return getItem.call(this, key)
+    }
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      deny(key)
+      setItem.call(this, key, value)
+    }
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const lanes = page.getByRole('region', { name: /^第 \d 軌$/ })
+  const slider = page.getByRole('slider', { name: '速度' })
+  await expect(lanes).toHaveCount(1)
+  await expect(slider).toHaveValue('2')
+
+  await page.getByRole('button', { name: '3 軌' }).click()
+  await slider.press('ArrowRight')
+  await expect(lanes).toHaveCount(3)
+  await expect(slider).toHaveValue('3')
+})
+
 test('紅燈保留當前位置，綠燈從原處往前移動', async ({ page }) => {
   await page.goto('/')
   const trackWindow = page.getByRole('region', { name: '第 1 軌' }).locator('.viewport')

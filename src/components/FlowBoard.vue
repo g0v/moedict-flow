@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import FlowLane from './FlowLane.vue'
 import type { Word } from '../deck'
+import { readSetting, saveSetting } from '../flow-settings'
 
 const signals = [
   { color: 'red', label: '紅燈', action: '暫停', speed: 0 },
@@ -12,9 +13,11 @@ type Signal = (typeof signals)[number]
 
 const [red, yellow, green] = signals
 const brakingDuration = 1000
+const maxLaneCount = 5
+const maxSpeedLevel = 10
 const props = defineProps<{ words?: readonly Word[] }>()
-const laneCount = ref(1)
-const speedLevel = ref(2)
+const laneCount = ref(readSetting('lane-count', 1, maxLaneCount))
+const speedLevel = ref(readSetting('speed-level', 2, maxSpeedLevel))
 const signal = ref<Signal>(
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ? red : green,
 )
@@ -28,7 +31,13 @@ function setSignal(next: Signal) {
 function changeSpeed(event: Event) {
   if (event.currentTarget instanceof HTMLInputElement) {
     speedLevel.value = event.currentTarget.valueAsNumber
+    saveSetting('speed-level', speedLevel.value)
   }
+}
+
+function changeLaneCount(count: number) {
+  laneCount.value = count
+  saveSetting('lane-count', count)
 }
 
 function handleSpace(event: KeyboardEvent) {
@@ -100,7 +109,7 @@ const lanes = computed(() =>
           id="flow-speed"
           type="range"
           min="1"
-          max="10"
+          :max="maxSpeedLevel"
           step="1"
           :value="speedLevel"
           :aria-valuetext="`第 ${speedLevel} 級`"
@@ -112,13 +121,13 @@ const lanes = computed(() =>
         <legend>軌道數</legend>
         <div class="actions lanes">
           <button
-            v-for="number in 5"
+            v-for="number in maxLaneCount"
             :key="number"
             type="button"
             class="button"
             :aria-label="`${number} 軌`"
             :aria-pressed="laneCount === number"
-            @click="laneCount = number"
+            @click="changeLaneCount(number)"
           >
             {{ number }}
           </button>
