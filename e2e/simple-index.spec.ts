@@ -67,7 +67,7 @@ test('兩個切換方向都請求索引並重新洗牌，不沿用上一版的�
   })
   await context.route('**/simple-index.json', (route) => {
     simpleRequests += 1
-    return route.fulfill({ json: ['你', '我', '他', '學校', '老師'] })
+    return route.fulfill({ json: ['你_1', '我_1', '他_2', '學校_3', '老師_'] })
   })
   await page.goto('/?mode=characters&signal=red')
   const cards = page.getByRole('region', { name: '第 1 軌' }).getByRole('heading')

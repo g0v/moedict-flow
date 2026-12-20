@@ -85,10 +85,11 @@ def main():
         if level := LEVEL.search(row["C"]):
             for variant in row["B"].split("／"):
                 title = re.sub(r"[0-9]+$", "", variant.strip())
-                if title in index and HAN.fullmatch(title) and set(title) <= characters:
+                if title in index and HAN.fullmatch(title):
                     term_level[title] = min(int(level[1]), term_level.get(title, 8))
+    eligible_terms = {title for title in term_level if set(title) <= characters}
     frequency = {
-        row["B"]: float(row["L"]) for row in rows(args.frequency) if row.get("B") in term_level
+        row["B"]: float(row["L"]) for row in rows(args.frequency) if row.get("B") in eligible_terms
     }
 
     def term_rank(title):
@@ -97,12 +98,13 @@ def main():
 
     picked = index.intersection(SCHOOL_AND_DAILY_LIFE.split())
     picked.update(
-        sorted(term_level.keys() - picked - ADULT_TERMS, key=term_rank)[: 5000 - len(picked)]
+        sorted(eligible_terms - picked - ADULT_TERMS, key=term_rank)[: 5000 - len(picked)]
     )
     if len(characters) != 2000 or len(picked) != 5000 or not all(map(HAN.fullmatch, picked)):
         parser.error("expected 2,000 characters and 5,000 two- to four-character terms")
-    titles = sorted(characters) + sorted(picked)
-    args.output.write_text(json.dumps(titles, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    entries = [f"{title}_{character_rank[title][0]}" for title in sorted(characters)]
+    entries.extend(f"{title}_{term_level.get(title, '')}" for title in sorted(picked))
+    args.output.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

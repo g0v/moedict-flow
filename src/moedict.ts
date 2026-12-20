@@ -26,7 +26,8 @@ async function fetchIndex(source: IndexSource, refresh: boolean) {
   if (!Array.isArray(data) || !data.every((title): title is string => typeof title === 'string')) {
     throw new Error('萌典索引格式不正確')
   }
-  return splitIndex(data)
+  const titles = source === 'simple' ? data.map((entry) => entry.replace(/_[1-7]?$/, '')) : data
+  return splitIndex(titles)
 }
 
 export function loadIndex(source: IndexSource, refresh = false) {
