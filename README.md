@@ -11,6 +11,7 @@
 右上角的「分享」會分享目前頁面的網址與選項，不包含收藏內容或探索進度。例如：
 
 - `/?mode=terms&lanes=2&speed=4&signal=red`：開啟二軌的詞車流，速度第 4 級，紅燈暫停。
+- `/?mode=terms&simple=1`：開啟簡易版的詞車流。
 - `/favorites?mode=definition`：直接開啟「看義猜詞」，使用接收者自己瀏覽器裡的收藏。
 
 ## 本機開發與檢查
@@ -34,6 +35,22 @@ favicon 和 iOS／Android 圖示沿用萌典公開資產；安裝設定見 `publ
 國語詞目索引：[a/index.json](https://www.moedict.tw/a/index.json)（字串陣列）。單筆詞條使用 `/api/a/{詞目}.json`（例如 [萌.json](https://www.moedict.tw/api/a/%E8%90%8C.json)），音讀與義項位於 `heteronyms[].bopomofo`、`heteronyms[].definitions[].def`；釋義欄位可能含有連結等 HTML 標記。
 
 首次探索時載入完整索引、去重，再用 Fisher–Yates 洗牌。接近入場時才請求字卡詳情；字卡離開軌道才算完成。IndexedDB 保存字、詞各自的排列與進度，全部流完才洗下一輪。新詞目會在建立新的索引快照時納入；既有探索維持原排列，不會因上游更新重置。字卡能收藏後離線複習；新字卡的詳情仍需連線。
+
+首頁勾選「簡易版」會讀取本站的 `public/simple-index.json`（2,000 字、5,000 詞），取消則重新向萌典請求完整索引；兩種切換都會重新洗牌，不影響收藏。只切換字／詞時仍各自接續進度。索引僅收錄詞目，字卡詳情仍由萌典提供。
+
+### 簡易版索引怎麼選
+
+以萌典國語索引為範圍（`../moedict.tw` 的 `data/dictionary/a/index.json`，本次快照 `570f3317`）。篩選時參考[國家教育研究院](https://coct.naer.edu.tw/page.jsp?ID=41)的《臺灣華語文能力基準漢字表》（111-09-20）、《TBCL 華語文詞表 2026 修訂版》及《通用詞頻表》（114-12-08），三表皆採 CC BY。這不是教育部公布的國小年級字詞表。
+
+- 字依級別優先，同級再看書面及口語字頻。
+- 詞以常用字能組成的二至四字詞為主，優先納入基礎與第 4 級詞，再以詞頻及級別挑選；另外補入校園、生活及自然題材的詞，並排除明顯不適合隨機呈現的成人用詞。挑選不會改寫詞目或釋義。
+
+從國教院下載上述三份 XLSX 後，可用 Python 3 標準函式庫重建：
+
+```sh
+python3 scripts/build-simple-index.py ../moedict.tw/data/dictionary/a/index.json \
+  "漢字表.xlsx" "詞語表.xlsx" "通用詞頻表.xlsx" public/simple-index.json
+```
 
 辭典內容取自教育部《重編國語辭典修訂本》，經[萌典](https://www.moedict.tw/)取得，採 [CC BY-ND 3.0 TW](https://creativecommons.org/licenses/by-nd/3.0/tw/) 授權。`src/deck.ts` 的固定字卡只用於讀取舊版收藏。
 

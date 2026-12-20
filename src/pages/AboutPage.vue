@@ -17,6 +17,10 @@
         >取得。字卡顯示所選義項，保留原文；點字詞可查看完整辭典。 辭典內容採
         <a href="https://creativecommons.org/licenses/by-nd/3.0/tw/">CC BY-ND 3.0 TW</a> 授權。
       </p>
+      <p class="muted">
+        簡易版詞目參考<a href="https://coct.naer.edu.tw/page.jsp?ID=41">國家教育研究院</a
+        >的漢字表、TBCL 華語文詞表 2026 修訂版及通用詞頻表（CC BY），從萌典索引中選出常用字詞。
+      </p>
       <p class="muted">收藏與探索進度僅儲存在目前的瀏覽器，不需登入，也不會跨裝置同步。</p>
     </section>
     <section class="panel stack">

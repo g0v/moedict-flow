@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { maxLaneCount } from './components/flow-shortcuts'
 import { maxSpeedLevel, readSetting, type FlowSettings } from './flow-settings'
 
-type ViewOptions<Mode extends string> = FlowSettings & { mode: Mode | undefined }
+type ViewOptions<Mode extends string> = FlowSettings & { mode: Mode | undefined; simple: boolean }
 
 function optionNumber(value: unknown, max: number) {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return undefined
@@ -15,18 +15,21 @@ export function useViewQuery<Mode extends string>({
   modes,
   fallbackMode,
   flowMode,
+  simpleEdition = false,
 }: {
   modes: readonly Mode[]
   fallbackMode: Ref<Mode | undefined>
   flowMode?: Mode
+  simpleEdition?: boolean
 }) {
   const route = useRoute()
   const router = useRouter()
   const page = route.name
   const options = computed<ViewOptions<Mode>>(() => {
-    const { mode, lanes, speed, signal } = route.query
+    const { mode, lanes, speed, signal, simple } = route.query
     return {
       mode: modes.find((candidate) => candidate === mode) ?? fallbackMode.value,
+      simple: simpleEdition && simple === '1',
       laneCount:
         optionNumber(lanes, maxLaneCount) ??
         Math.min(maxLaneCount, readSetting('lane-count', 1, 5)),
@@ -56,6 +59,7 @@ export function useViewQuery<Mode extends string>({
         lanes: includeFlow ? String(next.laneCount) : undefined,
         speed: includeFlow ? String(next.speedLevel) : undefined,
         signal: includeFlow ? next.signal : undefined,
+        ...(simpleEdition ? { simple: next.simple ? '1' : undefined } : {}),
       },
     }
     if (!pending && router.resolve(location).fullPath === route.fullPath) return

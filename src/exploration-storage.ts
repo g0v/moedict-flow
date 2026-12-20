@@ -1,4 +1,4 @@
-import { ExplorationRound, type ExploreMode } from './exploration'
+import { ExplorationRound, type ExploreMode, type IndexSource } from './exploration'
 
 const storeName = 'exploration'
 let connection: Promise<IDBDatabase> | undefined
@@ -46,12 +46,17 @@ function field(value: unknown, key: string): unknown {
   return value && typeof value === 'object' ? Reflect.get(value, key) : undefined
 }
 
-export async function restoreRound(mode: ExploreMode) {
+function roundKey(mode: ExploreMode, source: IndexSource) {
+  return source === 'full' ? mode : `simple:${mode}`
+}
+
+export async function restoreRound(mode: ExploreMode, source: IndexSource) {
   const db = await database()
   const store = db.transaction(storeName).objectStore(storeName)
+  const key = roundKey(mode, source)
   const [saved, progress] = await Promise.all([
-    read(store, `${mode}:order`),
-    read(store, `${mode}:progress`),
+    read(store, `${key}:order`),
+    read(store, `${key}:progress`),
   ])
   const order = field(saved, 'order')
   const number = field(saved, 'number')
@@ -81,11 +86,16 @@ export async function restoreRound(mode: ExploreMode) {
   return new ExplorationRound(order, number, { next, pending })
 }
 
-export async function saveRound(mode: ExploreMode, round: ExplorationRound, includeOrder: boolean) {
+export async function saveRound(
+  selection: { mode: ExploreMode; source: IndexSource },
+  round: ExplorationRound,
+  includeOrder: boolean,
+) {
   const progress = { number: round.number, ...round.checkpoint() }
   const db = await database()
-  const entries: Record<string, unknown> = { [`${mode}:progress`]: progress }
-  if (includeOrder) entries[`${mode}:order`] = { number: round.number, order: round.order }
+  const key = roundKey(selection.mode, selection.source)
+  const entries: Record<string, unknown> = { [`${key}:progress`]: progress }
+  if (includeOrder) entries[`${key}:order`] = { number: round.number, order: round.order }
   await write(db, entries)
 }
 
