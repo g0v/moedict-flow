@@ -125,9 +125,10 @@ onUnmounted(() => {
       <label class="simple-edition">
         <input
           type="checkbox"
+          aria-keyshortcuts="Enter"
           :checked="options.simple"
           @change="selectEdition"
-          @keydown.space.stop
+          @keyup.enter.prevent="updateOptions({ simple: !options.simple })"
         />
         簡易版
       </label>

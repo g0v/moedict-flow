@@ -3,6 +3,18 @@ import { mockDictionary } from './dictionary-fixture'
 
 const fullIndex = 'https://www.moedict.tw/a/index.json'
 
+test('簡易版核取方塊聚焦時，空白鍵只切換車流燈號', async ({ context, page }) => {
+  await mockDictionary(context)
+  await page.goto('/?mode=characters&signal=red')
+  const simple = page.getByRole('checkbox', { name: '簡易版' })
+  const green = page.getByRole('button', { name: /綠燈/ })
+  await expect(simple).not.toBeChecked()
+
+  await simple.press('Space')
+  await expect(simple).not.toBeChecked()
+  await expect(green).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('兩個切換方向都請求索引並重新洗牌，不沿用上一版的牌序', async ({ context, page }) => {
   await mockDictionary(context)
   let fullRequests = 0
@@ -27,7 +39,7 @@ test('兩個切換方向都請求索引並重新洗牌，不沿用上一版的�
   await page.evaluate(() => {
     Math.random = () => 0
   })
-  await simple.press('Space')
+  await simple.press('Enter')
   await expect(simple).toBeChecked()
   await expect(page.getByRole('button', { name: /紅燈/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(cards).toHaveText(['我', '他', '你'])
