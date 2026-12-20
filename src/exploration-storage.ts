@@ -47,7 +47,7 @@ function field(value: unknown, key: string): unknown {
 }
 
 function roundKey(mode: ExploreMode, source: IndexSource) {
-  return source === 'full' ? mode : `simple:${mode}`
+  return source === 'full' ? mode : `${source}:${mode}`
 }
 
 export async function restoreRound(mode: ExploreMode, source: IndexSource) {

@@ -102,9 +102,20 @@ def main():
     )
     if len(characters) != 2000 or len(picked) != 5000 or not all(map(HAN.fullmatch, picked)):
         parser.error("expected 2,000 characters and 5,000 two- to four-character terms")
-    entries = [f"{title}_{character_rank[title][0]}" for title in sorted(characters)]
-    entries.extend(f"{title}_{term_level.get(title, '')}" for title in sorted(picked))
-    args.output.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    entries: list[tuple[str, int | None]] = [
+        (title, character_rank[title][0]) for title in sorted(characters)
+    ]
+    entries.extend((title, term_level.get(title)) for title in sorted(picked))
+    for grade in (None, *range(1, 7)):
+        output = args.output if grade is None else args.output.with_name(
+            f"{args.output.stem}-{grade}{args.output.suffix}"
+        )
+        titles = [
+            f"{title}_{level if level is not None else ''}"
+            for title, level in entries
+            if grade is None or (level is not None and level <= grade)
+        ]
+        output.write_text(json.dumps(titles, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

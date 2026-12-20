@@ -97,7 +97,7 @@ test('兩個切換方向都請求索引並重新洗牌，不沿用上一版的�
   expect(fullRequests).toBe(2)
 })
 
-test('分享簡易版網址可在新瀏覽器直接從本站索引開啟詞車流', async ({
+test('分享簡易版年級可在新瀏覽器直接載入對應字詞索引', async ({
   browser,
   baseURL,
   context,
@@ -114,7 +114,11 @@ test('分享簡易版網址可在新瀏覽器直接從本站索引開啟詞車�
   })
   await page.goto('/?mode=terms&signal=red&lanes=2')
   await page.getByRole('checkbox', { name: '簡易版' }).click()
+  const grade = page.getByRole('combobox', { name: '簡易版年級' })
+  await expect(grade).toHaveValue('0')
   await expect(page.getByText('第 1 輪 · 0 / 5,000 已探索')).toBeVisible()
+  await grade.selectOption({ label: '一年級' })
+  await expect(page.getByText('第 1 輪 · 0 / 180 已探索')).toBeVisible()
   await page.getByRole('button', { name: '分享目前頁面' }).click()
   const sharedUrl = await page.evaluate(() => sessionStorage.getItem('test-shared-url') ?? '')
   expect(sharedUrl).toMatch(/^https?:\/\//)
@@ -124,6 +128,7 @@ test('分享簡易版網址可在新瀏覽器直接從本站索引開啟詞車�
     speed: '2',
     signal: 'red',
     simple: '1',
+    grade: '1',
   })
 
   const receiver = await browser.newContext({ baseURL })
@@ -137,13 +142,72 @@ test('分享簡易版網址可在新瀏覽器直接從本站索引開啟詞車�
     const fresh = await receiver.newPage()
     await fresh.goto(sharedUrl)
     await expect(fresh.getByRole('checkbox', { name: '簡易版' })).toBeChecked()
-    await expect(fresh.getByText('第 1 輪 · 0 / 5,000 已探索')).toBeVisible()
+    await expect(fresh.getByRole('combobox', { name: '簡易版年級' })).toHaveValue('1')
+    await expect(fresh.getByText('第 1 輪 · 0 / 180 已探索')).toBeVisible()
     await fresh.getByRole('button', { name: '字', exact: true }).click()
-    await expect(fresh.getByText('第 1 輪 · 0 / 2,000 已探索')).toBeVisible()
+    await expect(fresh.getByText('第 1 輪 · 0 / 243 已探索')).toBeVisible()
     expect(fullRequests).toBe(0)
   } finally {
     await receiver.close()
   }
+})
+
+test('重開首頁沿用年級偏好，網址指定全年級時不覆寫偏好或年級牌序', async ({ context, page }) => {
+  await mockDictionary(context)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const grade = page.getByRole('combobox', { name: '簡易版年級' })
+  const simple = page.getByRole('checkbox', { name: '簡易版' })
+  await expect(grade).toHaveCount(0)
+  await simple.check()
+  await expect(grade.getByRole('option')).toHaveText([
+    '全年級',
+    '一年級',
+    '二年級',
+    '三年級',
+    '四年級',
+    '五年級',
+    '六年級',
+  ])
+  await grade.selectOption({ label: '二年級' })
+  await expect(page.getByText('第 1 輪 · 0 / 497 已探索')).toBeVisible()
+  await expect(page).toHaveURL(/[?&]grade=2(?:&|$)/)
+
+  await page.goto('/?simple=1&grade=all')
+  await expect(grade).toHaveValue('0')
+  await expect(page.getByText('第 1 輪 · 0 / 2,000 已探索')).toBeVisible()
+
+  await page.goto('/')
+  await expect(grade).toHaveValue('2')
+  await expect(page.getByText('第 1 輪 · 0 / 497 已探索')).toBeVisible()
+  await expect(page).toHaveURL(/[?&]grade=2(?:&|$)/)
+  await simple.uncheck()
+  await expect(grade).toHaveCount(0)
+  await expect(page).toHaveURL(/[?&]simple=0(?:&|$)/)
+  await expect(page).not.toHaveURL(/[?&]grade=/)
+})
+
+test('手機只在勾選簡易版時將標題的位置換成年級選單', async ({ context, page }) => {
+  await mockDictionary(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?mode=characters&signal=red')
+  const title = page.getByRole('heading', { name: '字卡車流', level: 1 })
+  const simple = page.getByRole('checkbox', { name: '簡易版' })
+  const grade = page.getByRole('combobox', { name: '簡易版年級' })
+  const titleBefore = await title.boundingBox()
+  expect(titleBefore?.width).toBeGreaterThan(50)
+
+  await simple.check()
+  await expect(grade).toBeVisible()
+  const selector = await grade.boundingBox()
+  const checkbox = await simple.boundingBox()
+  expect(selector?.x).toBe(titleBefore?.x)
+  expect(selector?.x).toBeLessThan(checkbox?.x ?? 0)
+  expect((await title.boundingBox())?.width).toBeLessThan(2)
+
+  await simple.uncheck()
+  await expect(grade).toHaveCount(0)
+  expect((await title.boundingBox())?.width).toBe(titleBefore?.width)
 })
 
 test('簡易版索引載入失敗時可重試，不顯示完整版本的字卡', async ({ context, page }) => {

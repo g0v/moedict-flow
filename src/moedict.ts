@@ -21,12 +21,14 @@ async function requestJson(url: string, cache?: RequestCache): Promise<unknown> 
 
 async function fetchIndex(source: IndexSource, refresh: boolean) {
   const url =
-    source === 'simple' ? `${import.meta.env.BASE_URL}simple-index.json` : `${origin}/a/index.json`
+    source === 'full'
+      ? `${origin}/a/index.json`
+      : `${import.meta.env.BASE_URL}simple-index${source.slice('simple'.length)}.json`
   const data = await requestJson(url, source === 'full' && refresh ? 'reload' : undefined)
   if (!Array.isArray(data) || !data.every((title): title is string => typeof title === 'string')) {
     throw new Error('萌典索引格式不正確')
   }
-  const titles = source === 'simple' ? data.map((entry) => entry.replace(/_[1-7]?$/, '')) : data
+  const titles = source === 'full' ? data : data.map((entry) => entry.replace(/_[1-7]?$/, ''))
   return splitIndex(titles)
 }
 

@@ -1,5 +1,7 @@
+import type { Grade } from './flow-settings'
+
 export type ExploreMode = 'characters' | 'terms'
-export type IndexSource = 'full' | 'simple'
+export type IndexSource = 'full' | 'simple' | `simple-${Exclude<Grade, 0>}`
 
 export function splitIndex(titles: readonly string[]): Record<ExploreMode, string[]> {
   const result: Record<ExploreMode, string[]> = { characters: [], terms: [] }

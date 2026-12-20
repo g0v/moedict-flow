@@ -1,6 +1,16 @@
-type Setting = 'lane-count' | 'speed-level' | 'simple-edition'
+type Setting = 'lane-count' | 'speed-level' | 'simple-edition' | 'simple-grade'
 
 export const maxSpeedLevel = 10
+export const gradeOptions = [
+  { value: 0, label: '全年級' },
+  { value: 1, label: '一年級' },
+  { value: 2, label: '二年級' },
+  { value: 3, label: '三年級' },
+  { value: 4, label: '四年級' },
+  { value: 5, label: '五年級' },
+  { value: 6, label: '六年級' },
+] as const
+export type Grade = (typeof gradeOptions)[number]['value']
 
 export type FlowSettings = {
   laneCount: number

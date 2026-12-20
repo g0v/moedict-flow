@@ -4,6 +4,7 @@ import ExploreRoad from '../components/ExploreRoad.vue'
 import FlowBoard from '../components/FlowBoard.vue'
 import { ExplorationRound, shuffle, type ExploreMode, type IndexSource } from '../exploration'
 import { restoreMode, restoreRound, saveMode, saveRound } from '../exploration-storage'
+import { gradeOptions } from '../flow-settings'
 import { loadIndex } from '../moedict'
 import { useViewQuery } from '../view-query'
 
@@ -85,6 +86,13 @@ function selectEdition(event: Event) {
   }
 }
 
+function selectGrade(event: Event) {
+  if (!(event.currentTarget instanceof HTMLSelectElement)) return
+  const grade = Number(event.currentTarget.value)
+  const option = gradeOptions.find(({ value }) => value === grade)
+  if (option) updateOptions({ grade: option.value })
+}
+
 function checkpoint() {
   if (view.value.kind !== 'ready') return
   const round = view.value.round
@@ -104,9 +112,9 @@ onMounted(async () => {
   fallbackMode.value ??= lastMode
 })
 watch(
-  [() => options.value.mode, () => options.value.simple],
-  ([next, simple]) => {
-    const nextSource = simple ? 'simple' : 'full'
+  [() => options.value.mode, () => options.value.simple, () => options.value.grade],
+  ([next, simple, grade]) => {
+    const nextSource: IndexSource = !simple ? 'full' : grade === 0 ? 'simple' : `simple-${grade}`
     if (next && (selection === 0 || next !== mode.value || source !== nextSource)) {
       void activate(next, nextSource)
     }
@@ -119,9 +127,21 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header class="hero flow-header">
+  <header class="hero flow-header" :class="{ 'has-grade': options.simple }">
     <h1>字卡車流</h1>
     <div class="actions" role="group" aria-label="探索類型">
+      <select
+        v-if="options.simple"
+        class="button grade"
+        aria-label="簡易版年級"
+        :value="options.grade"
+        @change="selectGrade"
+        @keydown.space.stop
+      >
+        <option v-for="grade in gradeOptions" :key="grade.value" :value="grade.value">
+          {{ grade.label }}
+        </option>
+      </select>
       <label class="simple-edition">
         <input
           type="checkbox"
@@ -183,6 +203,12 @@ onUnmounted(() => {
 .kind {
   min-inline-size: 2.75rem;
 }
+.grade {
+  display: inline-block;
+  font: inherit;
+  font-weight: 650;
+  padding-inline: 0.55rem;
+}
 .simple-edition {
   display: inline-flex;
   align-items: center;
@@ -206,5 +232,21 @@ onUnmounted(() => {
   margin-block-start: 0.55rem;
   font-size: 0.85rem;
   color: var(--muted);
+}
+@media (max-width: 28rem) {
+  .has-grade h1 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .has-grade .actions {
+    inline-size: 100%;
+  }
+  .grade {
+    margin-inline-end: auto;
+  }
 }
 </style>
