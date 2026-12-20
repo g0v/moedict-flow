@@ -3,6 +3,45 @@ import { mockDictionary } from './dictionary-fixture'
 
 const fullIndex = 'https://www.moedict.tw/a/index.json'
 
+test('直接重開首頁會延續簡易版的勾選和取消勾選', async ({ context, page }) => {
+  await mockDictionary(context)
+  await context.route('**/simple-index.json', (route) => route.fulfill({ json: ['你'] }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const simple = page.getByRole('checkbox', { name: '簡易版' })
+  const simpleCard = page.getByRole('heading', { name: '你', exact: true })
+  const fullCard = page.getByRole('heading', { name: '萌', exact: true })
+  await page.goto('/')
+  await expect(fullCard).toBeVisible()
+  await simple.click()
+  await expect(simpleCard).toBeVisible()
+
+  await page.goto('/')
+  await expect(simple).toBeChecked()
+  await expect(simpleCard).toBeVisible()
+  await simple.press('Enter')
+  await expect(fullCard).toBeVisible()
+
+  await page.goto('/')
+  await expect(simple).not.toBeChecked()
+  await expect(fullCard).toBeVisible()
+})
+
+test('完整版本網址優先於已儲存的簡易版，但不改寫偏好', async ({ context, page }) => {
+  await mockDictionary(context)
+  await context.route('**/simple-index.json', (route) => route.fulfill({ json: ['你'] }))
+  const simple = page.getByRole('checkbox', { name: '簡易版' })
+  await page.goto('/?mode=characters&signal=red')
+  await simple.click()
+  await expect(page.getByRole('heading', { name: '你', exact: true })).toBeVisible()
+
+  await page.goto('/?mode=characters&signal=red&simple=0')
+  await expect(simple).not.toBeChecked()
+  await expect(page.getByRole('heading', { name: '萌', exact: true })).toBeVisible()
+
+  await page.goto('/')
+  await expect(simple).toBeChecked()
+})
+
 test('簡易版核取方塊聚焦時，空白鍵只切換車流燈號', async ({ context, page }) => {
   await mockDictionary(context)
   await page.goto('/?mode=characters&signal=red')
@@ -54,7 +93,7 @@ test('兩個切換方向都請求索引並重新洗牌，不沿用上一版的�
   await simple.click()
   await expect(simple).not.toBeChecked()
   await expect(cards).toHaveText(['乙', '丁', '甲'])
-  await expect.poll(() => new URL(page.url()).searchParams.has('simple')).toBe(false)
+  await expect.poll(() => new URL(page.url()).searchParams.get('simple')).toBe('0')
   expect(fullRequests).toBe(2)
 })
 

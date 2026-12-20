@@ -35,6 +35,7 @@ test('首頁從網址開啟指定字流，調整選項後可重新載入', async
       speed: '1',
       signal: 'yellow',
       from: 'example',
+      simple: '0',
     })
 
   await page.reload()
@@ -55,6 +56,7 @@ test('無效或重複的首頁參數回到可用設定', async ({ page }) => {
       lanes: '1',
       speed: '2',
       signal: 'red',
+      simple: '0',
     })
 })
 
@@ -105,7 +107,7 @@ test('桌面分享會傳送更新過的網址，按空白鍵不會切燈', async
   await share.press('Space')
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem('test-shared-url')))
-    .toMatch(/\/\?mode=terms&lanes=2&speed=5&signal=red$/)
+    .toMatch(/\/\?mode=terms&lanes=2&speed=5&signal=red&simple=0$/)
   await expect(page.getByRole('button', { name: /紅燈/ })).toHaveAttribute('aria-pressed', 'true')
 })
 

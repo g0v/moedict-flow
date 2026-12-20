@@ -1,7 +1,7 @@
 import { computed, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { maxLaneCount } from './components/flow-shortcuts'
-import { maxSpeedLevel, readSetting, type FlowSettings } from './flow-settings'
+import { maxSpeedLevel, readSetting, saveSetting, type FlowSettings } from './flow-settings'
 
 type ViewOptions<Mode extends string> = FlowSettings & { mode: Mode | undefined; simple: boolean }
 
@@ -29,7 +29,9 @@ export function useViewQuery<Mode extends string>({
     const { mode, lanes, speed, signal, simple } = route.query
     return {
       mode: modes.find((candidate) => candidate === mode) ?? fallbackMode.value,
-      simple: simpleEdition && simple === '1',
+      simple:
+        simpleEdition &&
+        (simple === '1' || (simple !== '0' && readSetting('simple-edition', 0, 1) === 1)),
       laneCount:
         optionNumber(lanes, maxLaneCount) ??
         Math.min(maxLaneCount, readSetting('lane-count', 1, 5)),
@@ -47,6 +49,9 @@ export function useViewQuery<Mode extends string>({
 
   function updateOptions(patch: Partial<ViewOptions<Mode>> = {}) {
     if (route.name !== page) return
+    if (simpleEdition && patch.simple !== undefined) {
+      saveSetting('simple-edition', Number(patch.simple))
+    }
     // Merge edits made before the previous router replacement settles.
     const next = { ...(pending ?? options.value), ...patch }
     const includeFlow = flowMode === undefined || next.mode === flowMode
@@ -59,7 +64,7 @@ export function useViewQuery<Mode extends string>({
         lanes: includeFlow ? String(next.laneCount) : undefined,
         speed: includeFlow ? String(next.speedLevel) : undefined,
         signal: includeFlow ? next.signal : undefined,
-        ...(simpleEdition ? { simple: next.simple ? '1' : undefined } : {}),
+        ...(simpleEdition ? { simple: next.simple ? '1' : '0' } : {}),
       },
     }
     if (!pending && router.resolve(location).fullPath === route.fullPath) return

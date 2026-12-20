@@ -1,4 +1,4 @@
-type Setting = 'lane-count' | 'speed-level'
+type Setting = 'lane-count' | 'speed-level' | 'simple-edition'
 
 export const maxSpeedLevel = 10
 
