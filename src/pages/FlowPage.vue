@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import ExploreRoad from '../components/ExploreRoad.vue'
 import FlowBoard from '../components/FlowBoard.vue'
-import { ExplorationRound, shuffle, type ExploreMode } from '../exploration'
+import { ExplorationRound, shuffle, type ExploreMode, type IndexSource } from '../exploration'
 import { restoreMode, restoreRound, saveMode, saveRound } from '../exploration-storage'
 import { loadIndex } from '../moedict'
 import { useViewQuery } from '../view-query'
@@ -16,6 +16,7 @@ const fallbackMode = ref<ExploreMode>()
 const { options, updateOptions } = useViewQuery({
   modes: modes.map(({ value }) => value),
   fallbackMode,
+  simpleEdition: true,
 })
 const mode = ref<ExploreMode>('characters')
 const view = shallowRef<View>({ kind: 'loading' })
@@ -23,6 +24,8 @@ const explored = ref(0)
 const storageError = ref(false)
 const sessions = new Map<ExploreMode, ExplorationRound>()
 let selection = 0
+let source: IndexSource = 'full'
+let restoreSaved = true
 
 function warnStorage() {
   storageError.value = true
@@ -30,28 +33,36 @@ function warnStorage() {
 
 function show(round: ExplorationRound, newOrder: boolean) {
   sessions.set(mode.value, round)
-  if (newOrder) saveRound(mode.value, round, true).catch(warnStorage)
+  if (newOrder) saveRound({ mode: mode.value, source }, round, true).catch(warnStorage)
   explored.value = round.explored
   view.value = { kind: 'ready', round }
 }
 
-async function activate(next: ExploreMode) {
+async function activate(next: ExploreMode, nextSource = source) {
+  const changedSource = selection > 0 && source !== nextSource
+  if (changedSource) {
+    sessions.clear()
+    restoreSaved = false
+  }
   const request = ++selection
   mode.value = next
+  source = nextSource
   view.value = { kind: 'loading' }
   try {
     const round =
       sessions.get(next) ??
-      (await restoreRound(next).catch(() => {
-        warnStorage()
-        return undefined
-      }))
+      (restoreSaved
+        ? await restoreRound(next, nextSource).catch(() => {
+            warnStorage()
+            return undefined
+          })
+        : undefined)
     if (request !== selection) return
     if (round && !round.complete) {
       show(round, false)
       return
     }
-    const titles = round?.order ?? (await loadIndex())[next]
+    const titles = round?.order ?? (await loadIndex(nextSource, changedSource))[next]
     if (request !== selection) return
     if (!titles.length) throw new Error('萌典索引沒有這類詞目')
     show(new ExplorationRound(shuffle(titles), round ? round.number + 1 : 1), true)
@@ -68,6 +79,12 @@ function selectMode(next: ExploreMode) {
   updateOptions({ mode: next })
 }
 
+function selectEdition(event: Event) {
+  if (event.currentTarget instanceof HTMLInputElement) {
+    updateOptions({ simple: event.currentTarget.checked })
+  }
+}
+
 function checkpoint() {
   if (view.value.kind !== 'ready') return
   const round = view.value.round
@@ -75,7 +92,7 @@ function checkpoint() {
   if (round.complete) {
     show(new ExplorationRound(shuffle(round.order), round.number + 1), true)
   } else {
-    saveRound(mode.value, round, false).catch(warnStorage)
+    saveRound({ mode: mode.value, source }, round, false).catch(warnStorage)
   }
 }
 
@@ -87,9 +104,12 @@ onMounted(async () => {
   fallbackMode.value ??= lastMode
 })
 watch(
-  () => options.value.mode,
-  (next) => {
-    if (next && (selection === 0 || next !== mode.value)) void activate(next)
+  [() => options.value.mode, () => options.value.simple],
+  ([next, simple]) => {
+    const nextSource = simple ? 'simple' : 'full'
+    if (next && (selection === 0 || next !== mode.value || source !== nextSource)) {
+      void activate(next, nextSource)
+    }
   },
   { immediate: true },
 )
@@ -102,6 +122,15 @@ onUnmounted(() => {
   <header class="hero flow-header">
     <h1>字卡車流</h1>
     <div class="actions" role="group" aria-label="探索類型">
+      <label class="simple-edition">
+        <input
+          type="checkbox"
+          :checked="options.simple"
+          @change="selectEdition"
+          @keydown.space.stop
+        />
+        簡易版
+      </label>
       <button
         v-for="option in modes"
         :key="option.value"
@@ -152,6 +181,22 @@ onUnmounted(() => {
 }
 .kind {
   min-inline-size: 2.75rem;
+}
+.simple-edition {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.35rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.simple-edition input {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .road-message {
   padding: 1rem;

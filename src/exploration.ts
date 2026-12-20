@@ -1,4 +1,5 @@
 export type ExploreMode = 'characters' | 'terms'
+export type IndexSource = 'full' | 'simple'
 
 export function splitIndex(titles: readonly string[]): Record<ExploreMode, string[]> {
   const result: Record<ExploreMode, string[]> = { characters: [], terms: [] }

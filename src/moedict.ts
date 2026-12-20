@@ -1,5 +1,5 @@
 import type { Word } from './deck'
-import { splitIndex } from './exploration'
+import { splitIndex, type IndexSource } from './exploration'
 
 const origin = 'https://www.moedict.tw'
 const detailCache = new Map<string, Promise<Word | undefined>>()
@@ -7,32 +7,37 @@ const maxCachedEntries = 192
 const maxConcurrentDetails = 6
 const waiting: (() => void)[] = []
 let active = 0
-let indexRequest: ReturnType<typeof fetchIndex> | undefined
+const indexRequests = new Map<IndexSource, ReturnType<typeof fetchIndex>>()
 
 export function entryUrl(title: string) {
   return `${origin}/${encodeURIComponent(title)}`
 }
 
-async function requestJson(path: string): Promise<unknown> {
-  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(8000) })
+async function requestJson(url: string, cache?: RequestCache): Promise<unknown> {
+  const response = await fetch(url, { cache, signal: AbortSignal.timeout(8000) })
   if (!response.ok) throw new Error(`萌典 HTTP ${response.status}`)
   return response.json()
 }
 
-async function fetchIndex() {
-  const data = await requestJson('/a/index.json')
+async function fetchIndex(source: IndexSource, refresh: boolean) {
+  const url =
+    source === 'simple' ? `${import.meta.env.BASE_URL}simple-index.json` : `${origin}/a/index.json`
+  const data = await requestJson(url, source === 'full' && refresh ? 'reload' : undefined)
   if (!Array.isArray(data) || !data.every((title): title is string => typeof title === 'string')) {
     throw new Error('萌典索引格式不正確')
   }
   return splitIndex(data)
 }
 
-export function loadIndex() {
-  indexRequest ??= fetchIndex().catch((error: unknown) => {
-    indexRequest = undefined
+export function loadIndex(source: IndexSource, refresh = false) {
+  const cached = indexRequests.get(source)
+  if (!refresh && cached) return cached
+  const request = fetchIndex(source, refresh).catch((error: unknown) => {
+    if (indexRequests.get(source) === request) indexRequests.delete(source)
     throw error
   })
-  return indexRequest
+  indexRequests.set(source, request)
+  return request
 }
 
 function field(value: unknown, name: string): unknown {
@@ -65,7 +70,10 @@ async function fetchEntry(title: string) {
   if (active >= maxConcurrentDetails) await new Promise<void>((resolve) => waiting.push(resolve))
   else active += 1
   try {
-    return firstDefinition(title, await requestJson(`/api/a/${encodeURIComponent(title)}.json`))
+    return firstDefinition(
+      title,
+      await requestJson(`${origin}/api/a/${encodeURIComponent(title)}.json`),
+    )
   } finally {
     const next = waiting.shift()
     if (next) next()
